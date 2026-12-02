@@ -3,6 +3,8 @@
 namespace App\Livewire;
 
 use App\Models\IndicatorCategory;
+use App\Models\IndicatorGroup;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -26,6 +28,9 @@ class CategoryTable extends Component
     public string $sortDirection = 'asc';
 
     #[Locked]
+    public int $groupId;
+
+    #[Locked]
     public ?int $editingId = null;
 
     public array $form = [
@@ -35,6 +40,11 @@ class CategoryTable extends Component
     ];
 
     public string $reason = '';
+
+    public function mount(int $groupId): void
+    {
+        $this->groupId = IndicatorGroup::findOrFail($groupId)->id;
+    }
 
     public function boot(): void
     {
@@ -74,7 +84,7 @@ class CategoryTable extends Component
 
     public function openEditModal(int $id): void
     {
-        $record = IndicatorCategory::findOrFail($id);
+        $record = $this->categories()->findOrFail($id);
         $this->editingId = $record->id;
         $this->form = $record->only(array_keys(['code' => '', 'name' => '', 'active' => true]));
 
@@ -91,7 +101,9 @@ class CategoryTable extends Component
                 'required',
                 'string',
                 'max:30',
-                Rule::unique('indicator_categories', 'code')->ignore($this->editingId),
+                Rule::unique('indicator_categories', 'code')
+                    ->where('group_id', $this->groupId)
+                    ->ignore($this->editingId),
             ],
             'form.name' => ['required', 'string', 'max:150'],
             'form.active' => ['boolean'],
@@ -100,8 +112,8 @@ class CategoryTable extends Component
         DB::transaction(function () use ($validated): void {
             $data = $validated['form'];
             $record = $this->editingId
-                ? IndicatorCategory::lockForUpdate()->findOrFail($this->editingId)
-                : new IndicatorCategory;
+                ? $this->categories()->lockForUpdate()->findOrFail($this->editingId)
+                : new IndicatorCategory(['group_id' => $this->groupId]);
 
             $record->fill($data)->save();
         });
@@ -114,7 +126,7 @@ class CategoryTable extends Component
     {
         $search = trim($this->search);
 
-        $records = IndicatorCategory::query()
+        $records = $this->categories()
             ->when(
                 $search !== '',
                 fn ($query) => $query->where('name', 'like', '%'.$search.'%')
@@ -125,6 +137,14 @@ class CategoryTable extends Component
             )
             ->paginate(in_array($this->perPage, [5, 10, 25]) ? $this->perPage : 10);
 
-        return view('livewire.category-table', ['records' => $records]);
+        return view('livewire.category-table', [
+            'records' => $records,
+            'group' => IndicatorGroup::find($this->groupId),
+        ]);
+    }
+
+    private function categories(): Builder
+    {
+        return IndicatorCategory::query()->where('group_id', $this->groupId);
     }
 }

@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title') · SIBLU</title>
+    <title>@yield('title') · SatuData</title>
     <link rel="icon" type="image/x-icon" href="{{ asset('sneat/assets/img/favicon/favicon.ico') }}">
     <link rel="stylesheet" href="{{ asset('sneat/assets/vendor/fonts/boxicons.css') }}">
     <link rel="stylesheet" href="{{ asset('sneat/assets/vendor/css/core.css') }}">
@@ -22,7 +22,7 @@
                     <div class="card-body">
                         <div class="app-brand justify-content-center mb-4">
                             <a href="{{ route('login') }}" class="app-brand-link">
-                                <span class="display-5 fw-bold text-primary">SIBLU</span>
+                                <span class="display-5 fw-bold text-primary">SatuData</span>
                             </a>
                         </div>
                         @yield('content')

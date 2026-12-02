@@ -7,7 +7,7 @@ use Illuminate\Console\Command;
 
 class AssignReportingAdmin extends Command
 {
-    protected $signature = 'reporting:admin {email : Email akun yang akan menjadi admin SIBLU}';
+    protected $signature = 'reporting:admin {email : Email akun yang akan menjadi admin SatuData}';
 
     protected $description = 'Assign the reporting administrator role to an existing account';
 
@@ -19,11 +19,11 @@ class AssignReportingAdmin extends Command
 
             return self::FAILURE;
         }
-        if (! $this->confirm('Tetapkan '.$user->email.' sebagai admin SIBLU?')) {
+        if (! $this->confirm('Tetapkan '.$user->email.' sebagai admin SatuData?')) {
             return self::FAILURE;
         }
         $user->update(['role' => 'ADMIN', 'active' => true, 'unit_id' => null]);
-        $this->info('Admin SIBLU berhasil ditetapkan.');
+        $this->info('Admin SatuData berhasil ditetapkan.');
 
         return self::SUCCESS;
     }

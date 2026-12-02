@@ -8,7 +8,7 @@
                 <h5 class="mb-1">{{ $selectedCategory ? 'Formulir '.$selectedCategory->name : 'Daftar Indikator' }}</h5>
 
                 @if($selectedCategory)
-                    <a class="small" href="{{ route('categories.index') }}">
+                    <a class="small" href="{{ $selectedCategory->group_id ? route('categories.show', $selectedCategory->group_id) : route('categories.index') }}">
                         <i class="ti ti-arrow-left"></i>
                         Kembali ke Kategori Indikator
                     </a>
@@ -112,7 +112,7 @@
                                 <select class="form-select" id="i-category_id" wire:model="form.category_id">
                                     <option value="">Pilih kategori</option>
                                     @foreach($categories as $category)
-                                        <option value="{{ $category->id }}">{{ $category->name }}</option>
+                                        <option value="{{ $category->id }}">{{ $category->name }}{{ $category->group ? ' — '.$category->group->name : '' }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -224,6 +224,7 @@
                                                         <option value="CHOICE">Pilihan</option>
                                                         <option value="BOOLEAN">Ya / Tidak</option>
                                                         <option value="CALCULATED">Hasil perhitungan</option>
+                                                        <option value="FILE">File (PDF, Excel, Word)</option>
                                                     </select>
                                                 </div>
                                                 <div class="col-md-4 d-flex align-items-end">

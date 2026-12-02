@@ -4,6 +4,8 @@ namespace App\Livewire;
 
 use App\Models\Indicator;
 use App\Models\IndicatorAssignment;
+use App\Models\IndicatorCategory;
+use App\Models\IndicatorGroup;
 use App\Models\ReportingPeriod;
 use App\Models\Unit;
 use App\Models\UnitReport;
@@ -36,6 +38,9 @@ class AssignmentTable extends Component
         'responsible_user_id' => '',
         'required' => true,
     ];
+
+    // Chosen before the indicator so the list only shows that data's categories.
+    public string $indicatorGroupId = '';
 
     #[Locked]
     public ?int $periodId = null;
@@ -74,6 +79,7 @@ class AssignmentTable extends Component
     {
         $this->reset(['form', 'editingId', 'detailPeriodId', 'detailUnitId', 'detailMode', 'pendingIndicatorUpdate']);
         $this->form['period_id'] = $this->periodId;
+        $this->indicatorGroupId = '';
         $this->resetValidation();
         $this->dispatch('open-assignment-modal');
     }
@@ -81,6 +87,12 @@ class AssignmentTable extends Component
     public function updatedFormUnitId(): void
     {
         $this->form['responsible_user_id'] = '';
+    }
+
+    public function updatedIndicatorGroupId(): void
+    {
+        $this->form['indicator_id'] = '';
+        $this->resetValidation('form.indicator_id');
     }
 
     public function openContextCreateModal(): void
@@ -104,6 +116,7 @@ class AssignmentTable extends Component
         $this->detailMode = true;
         $this->form['period_id'] = $periodId;
         $this->form['unit_id'] = $unitId;
+        $this->indicatorGroupId = '';
         $this->dispatch('open-assignment-modal');
     }
 
@@ -116,6 +129,7 @@ class AssignmentTable extends Component
 
         $this->editingId = $record->id;
         $this->form = $record->only(array_keys($this->form));
+        $this->indicatorGroupId = (string) ($record->indicator?->category?->group_id ?? '');
         $this->resetValidation();
     }
 
@@ -207,6 +221,7 @@ class AssignmentTable extends Component
         $record = IndicatorAssignment::findOrFail($id);
         $this->editingId = $id;
         $this->form = $record->only(array_keys($this->form));
+        $this->indicatorGroupId = (string) ($record->indicator?->category?->group_id ?? '');
         $this->resetValidation();
         $this->dispatch('open-assignment-modal');
     }
@@ -214,12 +229,23 @@ class AssignmentTable extends Component
     public function save(): void
     {
         Gate::authorize('reporting-admin');
+
+        // The page period is fixed, so new unit assignments always use it.
+        if ($this->periodId && ! $this->editingId && ! $this->detailMode) {
+            $this->form['period_id'] = $this->periodId;
+        }
+
+        $groupId = is_numeric($this->indicatorGroupId) ? (int) $this->indicatorGroupId : 0;
         $data = $this->validate([
+            'indicatorGroupId' => ['required', Rule::exists('indicator_groups', 'id')],
             'form.period_id' => ['required', Rule::exists('reporting_periods', 'id')],
             'form.unit_id' => ['required', Rule::exists('units', 'id')->where('active', true)],
             'form.indicator_id' => [
                 'required',
-                Rule::exists('indicators', 'id')->where('active', true),
+                Rule::exists('indicators', 'id')
+                    ->where('active', true)
+                    // The indicator must come from the chosen indicator data.
+                    ->whereIn('category_id', IndicatorCategory::where('group_id', $groupId)->pluck('id')->all()),
                 Rule::unique('indicator_assignments', 'indicator_id')
                     ->where('period_id', $this->form['period_id'])
                     ->where('unit_id', $this->form['unit_id'])
@@ -233,6 +259,10 @@ class AssignmentTable extends Component
                     ->where('active', true),
             ],
             'form.required' => ['boolean'],
+        ], [
+            'form.indicator_id.exists' => 'Pilih indikator dari indikator data yang dipilih.',
+        ], [
+            'indicatorGroupId' => 'indikator data',
         ])['form'];
         DB::transaction(function () use ($data): void {
             $record = $this->editingId
@@ -273,7 +303,7 @@ class AssignmentTable extends Component
         }
 
         $this->dispatch('close-assignment-modal');
-        $this->reset(['form', 'editingId']);
+        $this->reset(['form', 'editingId', 'indicatorGroupId']);
     }
 
     public function render(): View
@@ -297,9 +327,17 @@ class AssignmentTable extends Component
             'units' => Unit::where('active', true)
                 ->orderBy('name')
                 ->get(),
-            'indicators' => Indicator::where('active', true)
-                ->orderBy('name')
-                ->get(),
+            'indicatorGroups' => IndicatorGroup::orderBy('name')->get(['id', 'name']),
+            'indicators' => is_numeric($this->indicatorGroupId)
+                ? Indicator::with('category')
+                    ->where('active', true)
+                    ->whereHas(
+                        'category',
+                        fn ($category) => $category->where('group_id', (int) $this->indicatorGroupId)
+                    )
+                    ->orderBy('name')
+                    ->get()
+                : collect(),
             'selectedPeriod' => $this->periodId ? ReportingPeriod::find($this->periodId) : null,
             'detailPeriod' => $this->detailPeriodId ? ReportingPeriod::find($this->detailPeriodId) : null,
             'detailReportStatus' => $this->detailMode

@@ -2,9 +2,11 @@
 
 namespace Database\Seeders;
 
+use App\Models\DataCollection;
 use App\Models\Indicator;
 use App\Models\IndicatorAssignment;
 use App\Models\IndicatorCategory;
+use App\Models\IndicatorGroup;
 use App\Models\ReportingPeriod;
 use App\Models\Unit;
 use App\Models\UnitReport;
@@ -171,6 +173,7 @@ class CompleteWorkbookSeeder extends Seeder
         $admin = User::where('email', config('reporting.seed_admin.email'))->firstOrFail();
         $periods = ReportingPeriod::whereIn('year', [2025, 2026])
             ->where('quarter', 1)
+            ->whereHas('cycle.collection', fn ($query) => $query->where('name', DataCollection::DEFAULT_NAME))
             ->get()
             ->keyBy('year');
         $summary = collect($fixture['sheets'])->firstWhere('name', 'REKAP DATA ');
@@ -283,8 +286,10 @@ class CompleteWorkbookSeeder extends Seeder
             default => 'PROGRAM-STUDI',
         };
 
+        $group = IndicatorGroup::firstOrCreate(['name' => IndicatorGroup::DEFAULT_NAME]);
+
         return IndicatorCategory::updateOrCreate(
-            ['code' => $code],
+            ['group_id' => $group->id, 'code' => $code],
             ['name' => $name, 'active' => true],
         );
     }

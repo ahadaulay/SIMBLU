@@ -47,7 +47,7 @@ class ReportWorkflow
 
         if ($assignments->isEmpty()) {
             throw ValidationException::withMessages([
-                'periodId' => 'Unit ini belum memiliki indikator pada periode yang dipilih. Hubungi admin SIBLU untuk mengatur penugasan.',
+                'periodId' => 'Unit ini belum memiliki indikator pada periode yang dipilih. Hubungi admin SatuData untuk mengatur penugasan.',
             ]);
         }
 
@@ -337,10 +337,15 @@ class ReportWorkflow
 
         $quarter = $report->period->quarter === 1 ? 4 : $report->period->quarter - 1;
         $year = $report->period->quarter === 1 ? $report->period->year - 1 : $report->period->year;
+        $collectionId = $report->period->cycle->collection_id;
         $period = ReportingPeriod::with('cycle')
             ->where('year', $year)
             ->where('quarter', $quarter)
-            ->whereHas('cycle', fn ($query) => $query->where('frequency', 'QUARTERLY'))
+            ->whereHas('cycle', fn ($query) => $query
+                ->where('frequency', 'QUARTERLY')
+                ->where(fn ($owner) => $collectionId
+                    ? $owner->where('collection_id', $collectionId)
+                    : $owner->whereNull('collection_id')))
             ->first();
 
         if (! $period) {
@@ -474,11 +479,12 @@ class ReportWorkflow
                     $prefix.'explanation' => $this->entryContext($entry, $section).' Isi penjelasan, termasuk alasan tidak ada kegiatan.',
                 ]);
             }
-            if ($needed && $entry->definition['requires_attachment'] && ! $report->attachments->contains('entry_id', $entry->id)) {
+            if ($needed && $entry->definition['requires_attachment'] && ! $this->hasEntryAttachment($report, $entry)) {
                 throw ValidationException::withMessages([
                     $prefix.'attachment' => $this->entryContext($entry, $section).' Unggah bukti pendukung untuk indikator ini.',
                 ]);
             }
+            $rows = $this->linkFieldFiles($report, $entry, $section, $prefix, $rows);
             $entry->update([
                 'source_entry_id' => $sourceEntry?->id,
                 'rows' => $rows,
@@ -488,6 +494,48 @@ class ReportWorkflow
                 'responsible_name' => $entry->responsible_name,
             ]);
         }
+    }
+
+    private function hasEntryAttachment(UnitReport $report, ReportEntry $entry): bool
+    {
+        // Files of a FILE column are row values, not the indicator's supporting evidence.
+        return $report->attachments->contains(
+            fn ($attachment) => $attachment->entry_id === $entry->id && $attachment->field_code === null
+        );
+    }
+
+    private function linkFieldFiles(UnitReport $report, ReportEntry $entry, array $section, string $prefix, array $rows): array
+    {
+        $fileFields = array_column(
+            array_filter($entry->definition['fields'], fn (array $field): bool => $field['type'] === 'FILE'),
+            'code',
+        );
+
+        foreach ($rows as $index => $row) {
+            foreach ($fileFields as $code) {
+                if (($row['values'][$code] ?? null) === null) {
+                    continue;
+                }
+
+                $attachment = $report->attachments
+                    ->where('entry_id', $entry->id)
+                    ->where('row_key', $row['key'])
+                    ->where('field_code', $code)
+                    ->sortByDesc('id')
+                    ->first();
+
+                if (! $attachment) {
+                    throw ValidationException::withMessages([
+                        $prefix.'rows.'.$index.'.values.'.$code => $this->entryContext($entry, $section, $index).' Unggah ulang file untuk kolom ini.',
+                    ]);
+                }
+
+                // The stored name always comes from the upload, never from the browser.
+                $rows[$index]['values'][$code] = $attachment->name;
+            }
+        }
+
+        return $rows;
     }
 
     private function contextualValidation(ReportEntry $entry, array $section, string $prefix, ValidationException $exception): ValidationException
@@ -655,7 +703,7 @@ class ReportWorkflow
                 if (($entry->definition['requires_explanation'] || $noActivity) && blank($entry->explanation)) {
                     continue;
                 }
-                if ($entry->definition['requires_attachment'] && ! $report->attachments->contains('entry_id', $entry->id)) {
+                if ($entry->definition['requires_attachment'] && ! $this->hasEntryAttachment($report, $entry)) {
                     continue;
                 }
                 $valid++;

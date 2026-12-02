@@ -18,6 +18,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::get('/login/captcha', [AuthController::class, 'captcha'])
+        ->middleware('throttle:60,1')
+        ->name('login.captcha');
     Route::post('/login', [AuthController::class, 'login'])->name('login.store');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])
@@ -50,6 +53,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::get('/periods', [PeriodController::class, 'index'])->name('periods.index');
         Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
+        Route::get('/categories/{group}', [CategoryController::class, 'show'])->name('categories.show');
         Route::get('/indicators', [IndicatorController::class, 'index'])->name('indicators.index');
         Route::get('/assignments', [AssignmentController::class, 'index'])->name('assignments.index');
         Route::get('/metrics', [MetricController::class, 'index'])->name('metrics.index');

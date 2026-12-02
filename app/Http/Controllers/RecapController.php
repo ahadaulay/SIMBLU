@@ -42,7 +42,7 @@ class RecapController extends Controller
         abort_unless(($export->filters['access_role'] ?? null) === auth()->user()->role && ($export->filters['access_unit'] ?? null) === auth()->user()->unit_id, 403);
         abort_unless(Storage::disk('local')->exists($export->path), 404);
 
-        return Storage::disk('local')->download($export->path, 'rekap-siblu-'.$export->id.'.xlsx');
+        return Storage::disk('local')->download($export->path, 'rekap-satudata-'.$export->id.'.xlsx');
     }
 
     public function index(): View

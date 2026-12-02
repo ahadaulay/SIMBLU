@@ -14,6 +14,7 @@ use Database\Seeders\Reporting2026Seeder;
 use Database\Seeders\UnitAccountSeeder;
 use Database\Seeders\UnitSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -36,6 +37,9 @@ class Reporting2026SeederTest extends TestCase
         $this->assertSame([1, 2, 3, 4], $periods->pluck('quarter')->all());
         $this->assertSame(['CLOSED', 'CLOSED', 'CLOSED', 'OPEN'], $periods->pluck('status')->all());
         $this->assertDatabaseCount('indicator_categories', 18);
+        $groupId = DB::table('indicator_groups')->where('name', 'Indikator Data Kinerja Layanan Unit')->value('id');
+        $this->assertNotNull($groupId);
+        $this->assertSame(18, DB::table('indicator_categories')->where('group_id', $groupId)->count());
         $this->assertDatabaseCount('indicators', 66);
         $this->assertDatabaseCount('indicator_assignments', 264);
         $this->assertDatabaseCount('unit_reports', 72);

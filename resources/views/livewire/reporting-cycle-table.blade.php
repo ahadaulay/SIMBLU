@@ -1,61 +1,144 @@
 <div class="building-manager">
-    @if(session()->has('success'))
+    @if(session()->has('cycle-success'))
         <div class="alert alert-success" role="status">
-            {{ session('success') }}
+            {{ session('cycle-success') }}
         </div>
     @endif
 
-    <div class="row g-3 mb-4">
-        @foreach([
-            ['1', 'Buat Periode Tahun', 'Pilih bulanan, triwulanan, atau semesteran.', 'ti-calendar-plus', 'primary'],
-            ['2', 'Atur Penugasan', 'Pilih unit, indikator, dan penanggung jawab.', 'ti-user-check', 'info'],
-            ['3', 'Isi & Verifikasi', 'Unit mengisi lalu admin memverifikasi laporan.', 'ti-clipboard-check', 'warning'],
-            ['4', 'Unduh Laporan', 'Hasilkan Excel baku atau laporan custom.', 'ti-file-spreadsheet', 'success'],
-        ] as [$number, $title, $description, $icon, $color])
-            <div class="col-sm-6 col-xl-3">
-                <div class="card h-100 border-0 shadow-sm">
-                    <div class="card-body d-flex gap-3">
-                        <span class="rounded-circle bg-light-{{ $color }} text-{{ $color }} d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 42px; height: 42px">
-                            <i class="ti {{ $icon }} fs-6"></i>
-                        </span>
-                        <div>
-                            <small class="text-muted">Langkah {{ $number }}</small>
-                            <h6 class="mb-1">{{ $title }}</h6>
-                            <p class="small text-muted mb-0">{{ $description }}</p>
-                        </div>
-                    </div>
+    @if($detailCycle)
+        <section>
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                <div>
+                    <h6 class="mb-1">Alur Pelaporan {{ $detailCycle->year }}</h6>
+                    <p class="mb-0 text-muted">
+                        {{ $detailCycle->frequency_label }} · atur status, penugasan, lalu pantau laporan.
+                    </p>
                 </div>
-            </div>
-        @endforeach
-    </div>
-
-    <section class="card building-table-card">
-        <div class="building-table-heading">
-            <div>
-                <h5 class="mb-1">Periode Tahun</h5>
-                <p class="mb-0 text-muted">
-                    Buat tahun sekali, lalu sistem menyiapkan seluruh jadwal pengisian.
-                </p>
+                <button class="btn btn-light" type="button" wire:click="closeDetail">
+                    <i class="ti ti-arrow-left me-1"></i>
+                    Kembali
+                </button>
             </div>
 
-            <button class="btn btn-primary" wire:click="openCreateModal">
-                <i class="ti ti-calendar-plus me-1"></i>
-                Buat Periode Tahun
-            </button>
+            <form wire:submit="saveStatuses">
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead>
+                            <tr>
+                                <th>Periode pengisian</th>
+                                <th>Batas pengisian</th>
+                                <th>Status</th>
+                                <th>Langkah berikutnya</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($detailCycle->periods as $period)
+                                <tr wire:key="cycle-period-{{ $period->id }}">
+                                    <td><strong>{{ $period->label }}</strong></td>
+                                    <td>{{ $period->deadline->format('d/m/Y') }}</td>
+                                    <td style="min-width: 170px">
+                                        <label class="visually-hidden" for="segment-status-{{ $period->id }}">Status {{ $period->label }}</label>
+                                        <select id="segment-status-{{ $period->id }}" class="form-select" wire:model="segmentStatuses.{{ $period->id }}">
+                                            <option value="DRAFT">Draf</option>
+                                            <option value="OPEN">Dibuka</option>
+                                            <option value="CLOSED">Ditutup</option>
+                                            <option value="LOCKED">Dikunci</option>
+                                        </select>
+                                        @error('segmentStatuses.'.$period->id)
+                                            <div class="text-danger">{{ $message }}</div>
+                                        @enderror
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-wrap gap-2">
+                                            <a
+                                                class="btn btn-sm btn-outline-primary"
+                                                href="{{ route('assignments.index', ['period' => $period->id]) }}"
+                                            >
+                                                Atur Unit & Indikator
+                                            </a>
+                                            <a
+                                                class="btn btn-sm btn-outline-secondary"
+                                                href="{{ route('reports.index') }}"
+                                            >
+                                                Lihat Isian
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="d-flex justify-content-end">
+                    <button class="btn btn-primary" type="submit" wire:loading.attr="disabled">
+                        Simpan Status
+                    </button>
+                </div>
+            </form>
+        </section>
+    @else
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+            <p class="mb-0 text-muted">
+                Buat tahun sekali, lalu sistem menyiapkan seluruh jadwal pengisian.
+            </p>
+
+            @unless($showCreateForm)
+                <button class="btn btn-primary" type="button" wire:click="openCreateForm">
+                    <i class="ti ti-calendar-plus me-1"></i>
+                    Buat Periode Tahun
+                </button>
+            @endunless
         </div>
 
-        <div class="building-toolbar">
-            <label class="visually-hidden" for="cycle-search">Cari tahun</label>
+        @if($showCreateForm)
+            <form class="card border p-3 mb-3" wire:submit="save">
+                <h6 class="mb-3">Buat Periode Tahun</h6>
+
+                <div class="alert alert-info">
+                    Jadwal dan batas pengisian dibuat otomatis sampai akhir setiap bulan, triwulan, semester, atau tahun.
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="cycle-year-{{ $collectionId }}">Tahun pelaporan</label>
+                        <input id="cycle-year-{{ $collectionId }}" class="form-control" type="number" wire:model="form.year">
+                        @error('form.year')<div class="text-danger">{{ $message }}</div>@enderror
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label" for="cycle-frequency-{{ $collectionId }}">Pola pengisian</label>
+                        <select id="cycle-frequency-{{ $collectionId }}" class="form-select" wire:model="form.frequency">
+                            <option value="YEARLY">Setiap tahun (1 kali)</option>
+                            <option value="MONTHLY">Setiap bulan (12 kali)</option>
+                            <option value="QUARTERLY">Setiap triwulan (4 kali)</option>
+                            <option value="SEMESTERLY">Setiap semester (2 kali)</option>
+                        </select>
+                        @error('form.frequency')<div class="text-danger">{{ $message }}</div>@enderror
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 mt-3">
+                    <button class="btn btn-light" type="button" wire:click="closeCreateForm">Batal</button>
+                    <button class="btn btn-primary" type="submit" wire:loading.attr="disabled">
+                        Buat Periode
+                    </button>
+                </div>
+            </form>
+        @endif
+
+        <div class="building-toolbar px-0">
+            <label class="visually-hidden" for="cycle-search-{{ $collectionId }}">Cari tahun</label>
             <input
-                id="cycle-search"
+                id="cycle-search-{{ $collectionId }}"
                 class="form-control"
                 type="search"
                 placeholder="Cari tahun..."
                 wire:model.live.debounce.300ms="search"
             >
 
-            <label for="cycle-per-page">Tampilkan</label>
-            <select id="cycle-per-page" class="form-select w-auto" wire:model.live="perPage">
+            <label for="cycle-per-page-{{ $collectionId }}">Tampilkan</label>
+            <select id="cycle-per-page-{{ $collectionId }}" class="form-select w-auto" wire:model.live="perPage">
                 <option>5</option>
                 <option>10</option>
                 <option>25</option>
@@ -86,6 +169,7 @@
                                 <div class="d-flex flex-wrap gap-2">
                                     <button
                                         class="btn btn-sm btn-primary"
+                                        type="button"
                                         wire:click="openDetail({{ $cycle->id }})"
                                     >
                                         <i class="ti ti-settings me-1"></i>
@@ -124,147 +208,6 @@
             </table>
         </div>
 
-        <div class="p-3">{{ $cycles->links() }}</div>
-    </section>
-
-    <div class="modal fade" id="cycleModal" tabindex="-1" aria-labelledby="cycle-title" data-bs-backdrop="static" data-bs-keyboard="false" wire:ignore.self>
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="cycle-title">Buat Periode Tahun</h5>
-                    <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Tutup"></button>
-                </div>
-
-                <form wire:submit="save">
-                    <div class="modal-body">
-                        <div class="alert alert-info">
-                            Jadwal dan batas pengisian dibuat otomatis sampai akhir setiap bulan, triwulan, atau semester.
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label" for="cycle-year">Tahun pelaporan</label>
-                            <input id="cycle-year" class="form-control" type="number" wire:model="form.year">
-                            @error('form.year')<div class="text-danger">{{ $message }}</div>@enderror
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label" for="cycle-frequency">Pola pengisian</label>
-                            <select id="cycle-frequency" class="form-select" wire:model="form.frequency">
-                                <option value="MONTHLY">Setiap bulan (12 kali)</option>
-                                <option value="QUARTERLY">Setiap triwulan (4 kali)</option>
-                                <option value="SEMESTERLY">Setiap semester (2 kali)</option>
-                            </select>
-                            @error('form.frequency')<div class="text-danger">{{ $message }}</div>@enderror
-                        </div>
-                    </div>
-
-                    <div class="modal-footer">
-                        <button class="btn btn-light" type="button" data-bs-dismiss="modal">Batal</button>
-                        <button class="btn btn-primary" type="submit" wire:loading.attr="disabled">
-                            Buat Periode
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <div class="modal fade" id="cycleDetailModal" tabindex="-1" aria-labelledby="cycle-detail-title" data-bs-backdrop="static" data-bs-keyboard="false" wire:ignore.self>
-        <div class="modal-dialog modal-xl modal-dialog-scrollable">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <div>
-                        <h5 class="modal-title" id="cycle-detail-title">
-                            Alur Pelaporan {{ $detailCycle?->year }}
-                        </h5>
-                        <p class="mb-0 text-muted">
-                            {{ $detailCycle?->frequency_label }} · atur status, penugasan, lalu pantau laporan.
-                        </p>
-                    </div>
-                    <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Tutup"></button>
-                </div>
-
-                @if($detailCycle)
-                    <form wire:submit="saveStatuses">
-                        <div class="modal-body">
-                            <div class="table-responsive">
-                                <table class="table align-middle">
-                                    <thead>
-                                        <tr>
-                                            <th>Periode pengisian</th>
-                                            <th>Batas pengisian</th>
-                                            <th>Status</th>
-                                            <th>Langkah berikutnya</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach($detailCycle->periods as $period)
-                                            <tr wire:key="cycle-period-{{ $period->id }}">
-                                                <td><strong>{{ $period->label }}</strong></td>
-                                                <td>{{ $period->deadline->format('d/m/Y') }}</td>
-                                                <td style="min-width: 170px">
-                                                    <select class="form-select" wire:model="segmentStatuses.{{ $period->id }}">
-                                                        <option value="DRAFT">Draf</option>
-                                                        <option value="OPEN">Dibuka</option>
-                                                        <option value="CLOSED">Ditutup</option>
-                                                        <option value="LOCKED">Dikunci</option>
-                                                    </select>
-                                                    @error('segmentStatuses.'.$period->id)
-                                                        <div class="text-danger">{{ $message }}</div>
-                                                    @enderror
-                                                </td>
-                                                <td>
-                                                    <div class="d-flex flex-wrap gap-2">
-                                                        <a
-                                                            class="btn btn-sm btn-outline-primary"
-                                                            href="{{ route('assignments.index', ['period' => $period->id]) }}"
-                                                        >
-                                                            Atur Unit & Indikator
-                                                        </a>
-                                                        <a
-                                                            class="btn btn-sm btn-outline-secondary"
-                                                            href="{{ route('reports.index') }}"
-                                                        >
-                                                            Lihat Isian
-                                                        </a>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <div class="modal-footer">
-                            <button class="btn btn-light" type="button" data-bs-dismiss="modal">Tutup</button>
-                            <button class="btn btn-primary" type="submit" wire:loading.attr="disabled">
-                                Simpan Status
-                            </button>
-                        </div>
-                    </form>
-                @endif
-            </div>
-        </div>
-    </div>
-
-    @script
-        <script>
-            $wire.on('open-cycle-modal', () => {
-                bootstrap.Modal.getOrCreateInstance(document.getElementById('cycleModal')).show();
-            });
-
-            $wire.on('close-cycle-modal', () => {
-                bootstrap.Modal.getOrCreateInstance(document.getElementById('cycleModal')).hide();
-            });
-
-            $wire.on('open-cycle-detail-modal', () => {
-                bootstrap.Modal.getOrCreateInstance(document.getElementById('cycleDetailModal')).show();
-            });
-
-            $wire.on('close-cycle-detail-modal', () => {
-                bootstrap.Modal.getOrCreateInstance(document.getElementById('cycleDetailModal')).hide();
-            });
-        </script>
-    @endscript
+        <div class="pt-3">{{ $cycles->links() }}</div>
+    @endif
 </div>

@@ -30,7 +30,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* /tmp/pear
 
 COPY apache/000-default.conf /etc/apache2/sites-available/000-default.conf
-COPY docker/php.ini /usr/local/etc/php/conf.d/99-siblu.ini
+COPY docker/php.ini /usr/local/etc/php/conf.d/99-satudata.ini
 
 FROM php-base AS vendor
 

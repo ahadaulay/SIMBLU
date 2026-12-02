@@ -2,9 +2,11 @@
 
 namespace Database\Seeders;
 
+use App\Models\DataCollection;
 use App\Models\Indicator;
 use App\Models\IndicatorAssignment;
 use App\Models\IndicatorCategory;
+use App\Models\IndicatorGroup;
 use App\Models\ReportingCycle;
 use App\Models\ReportingPeriod;
 use App\Models\Unit;
@@ -37,6 +39,10 @@ class Reporting2026Seeder extends Seeder
         DB::transaction(function () use ($fixture, $values): void {
             $admin = User::where('email', config('reporting.seed_admin.email'))->firstOrFail();
             $periods = $this->seedPeriods($admin);
+            $group = IndicatorGroup::firstOrCreate(
+                ['name' => IndicatorGroup::DEFAULT_NAME],
+                ['created_by' => $admin->id],
+            );
 
             $units = [];
             $responsibleUsers = [];
@@ -53,7 +59,7 @@ class Reporting2026Seeder extends Seeder
                 $units[$unit->code] = $unit;
                 $responsibleUsers[$unit->code] = $responsible;
                 $category = IndicatorCategory::updateOrCreate(
-                    ['code' => $unitDefinition['category_code']],
+                    ['group_id' => $group->id, 'code' => $unitDefinition['category_code']],
                     ['name' => $unitDefinition['category_name'], 'active' => true],
                 );
 
@@ -143,8 +149,12 @@ class Reporting2026Seeder extends Seeder
 
     private function seedPeriods(User $admin): array
     {
+        $collection = DataCollection::firstOrCreate(
+            ['name' => DataCollection::DEFAULT_NAME],
+            ['created_by' => $admin->id],
+        );
         $cycle = ReportingCycle::updateOrCreate(
-            ['year' => 2026],
+            ['collection_id' => $collection->id, 'year' => 2026],
             ['frequency' => 'QUARTERLY', 'created_by' => $admin->id],
         );
         $deadlines = [
@@ -157,9 +167,9 @@ class Reporting2026Seeder extends Seeder
 
         foreach ($deadlines as $quarter => $deadline) {
             $period = ReportingPeriod::firstOrCreate(
-                ['year' => 2026, 'quarter' => $quarter],
+                ['cycle_id' => $cycle->id, 'quarter' => $quarter],
                 [
-                    'cycle_id' => $cycle->id,
+                    'year' => 2026,
                     'deadline' => $deadline,
                     'status' => $quarter === 4 ? 'OPEN' : 'CLOSED',
                 ],

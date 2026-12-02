@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\AuthController;
 use App\Jobs\BuildReportingExport;
 use App\Livewire\AssignmentTable;
 use App\Livewire\CategoryTable;
+use App\Livewire\DataCollectionTable;
 use App\Livewire\ImportTable;
+use App\Livewire\IndicatorDataTable;
 use App\Livewire\IndicatorTable;
 use App\Livewire\PeriodTable;
 use App\Livewire\RecapTable;
@@ -14,9 +17,11 @@ use App\Livewire\ReportingCycleTable;
 use App\Livewire\ReportTable;
 use App\Livewire\UnitTable;
 use App\Livewire\UserTable;
+use App\Models\DataCollection;
 use App\Models\Indicator;
 use App\Models\IndicatorAssignment;
 use App\Models\IndicatorCategory;
+use App\Models\IndicatorGroup;
 use App\Models\RecapMetric;
 use App\Models\ReportingCycle;
 use App\Models\ReportingExport;
@@ -98,7 +103,8 @@ class ReportingTest extends TestCase
         $this->unit = Unit::create(['code' => 'ACA', 'name' => 'Akademik']);
         $this->operator = User::factory()->create(['role' => 'UNIT', 'unit_id' => $this->unit->id]);
         $this->period = ReportingPeriod::create(['year' => 2026, 'quarter' => 1, 'deadline' => '2026-04-10', 'status' => 'OPEN']);
-        $category = IndicatorCategory::create(['code' => 'STU', 'name' => 'Mahasiswa']);
+        $group = IndicatorGroup::create(['name' => 'Indikator Data Uji']);
+        $category = IndicatorCategory::create(['group_id' => $group->id, 'code' => 'STU', 'name' => 'Mahasiswa']);
         $this->indicator = Indicator::create([
             'category_id' => $category->id, 'code' => 'NEW', 'name' => 'Mahasiswa baru', 'form_type' => 'SINGLE', 'aggregation' => 'SUM', 'direction' => 'UP_GOOD', 'result_field' => 'amount', 'created_by' => $this->admin->id,
             'fields' => [$this->field('amount')], 'items' => [],
@@ -145,12 +151,227 @@ class ReportingTest extends TestCase
 
     public function test_admin_pages_use_livewire_and_render_without_errors(): void
     {
-        foreach (['units.index' => UnitTable::class, 'users.index' => UserTable::class, 'periods.index' => ReportingCycleTable::class, 'categories.index' => CategoryTable::class, 'indicators.index' => IndicatorTable::class, 'assignments.index' => AssignmentTable::class] as $route => $component) {
+        foreach (['units.index' => UnitTable::class, 'users.index' => UserTable::class, 'periods.index' => DataCollectionTable::class, 'categories.index' => IndicatorDataTable::class, 'indicators.index' => IndicatorTable::class, 'assignments.index' => AssignmentTable::class] as $route => $component) {
             $this->get(route($route))->assertOk()->assertSeeLivewire($component);
         }
         $this->get(route('dashboard'))->assertOk();
         $this->get(route('reports.index'))->assertOk();
         $this->get(route('recaps.index'))->assertOk();
+    }
+
+    public function test_data_collections_own_their_yearly_periods(): void
+    {
+        Livewire::test(DataCollectionTable::class)
+            ->set('form.name', 'Data Maturity Rating')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->set('form.name', 'Data Maturity Rating')
+            ->call('save')
+            ->assertHasErrors('form.name');
+        Livewire::test(DataCollectionTable::class)
+            ->set('form.name', 'Data LPM')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $maturity = DataCollection::where('name', 'Data Maturity Rating')->firstOrFail();
+        $lpm = DataCollection::where('name', 'Data LPM')->firstOrFail();
+
+        Livewire::test(DataCollectionTable::class)
+            ->call('openDetail', $maturity->id)
+            ->assertDispatched('open-collection-detail-modal')
+            ->assertSeeLivewire(ReportingCycleTable::class);
+
+        Livewire::test(ReportingCycleTable::class, ['collectionId' => $maturity->id])
+            ->call('openCreateForm')
+            ->set('form.year', 2026)
+            ->set('form.frequency', 'YEARLY')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->call('openCreateForm')
+            ->set('form.year', 2026)
+            ->call('save')
+            ->assertHasErrors('form.year');
+
+        // Another data collection may use the same year.
+        Livewire::test(ReportingCycleTable::class, ['collectionId' => $lpm->id])
+            ->call('openCreateForm')
+            ->set('form.year', 2026)
+            ->set('form.frequency', 'QUARTERLY')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $yearly = ReportingCycle::where('collection_id', $maturity->id)->firstOrFail();
+        $this->assertSame(1, $yearly->periods()->count());
+        $this->assertSame('2026-12-31', $yearly->periods()->firstOrFail()->deadline->format('Y-m-d'));
+        $this->assertSame('Data Maturity Rating · Tahun 2026', $yearly->periods()->firstOrFail()->label);
+        $this->assertSame(4, ReportingCycle::where('collection_id', $lpm->id)->firstOrFail()->periods()->count());
+
+        Livewire::test(DataCollectionTable::class)
+            ->call('delete', $maturity->id)
+            ->assertHasErrors('delete');
+        $this->assertModelExists($maturity);
+
+        $empty = DataCollection::create(['name' => 'Data Kosong']);
+        Livewire::test(DataCollectionTable::class)
+            ->call('delete', $empty->id)
+            ->assertHasNoErrors();
+        $this->assertModelMissing($empty);
+
+        $this->actingAs($this->operator);
+        Livewire::test(DataCollectionTable::class)->assertForbidden();
+        Livewire::test(ReportingCycleTable::class, ['collectionId' => $lpm->id])->assertForbidden();
+    }
+
+    public function test_indicator_categories_belong_to_one_indicator_data(): void
+    {
+        // Indicator data is created on its own page, apart from data collections.
+        Livewire::test(IndicatorDataTable::class)
+            ->call('openCreateModal')
+            ->assertDispatched('open-indicator-data-modal')
+            ->set('form.name', 'Indikator Data Kinerja Layanan Unit')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->set('form.name', 'Indikator Data Kinerja Layanan Unit')
+            ->call('save')
+            ->assertHasErrors('form.name')
+            ->set('form.name', 'Indikator Data LPM')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSee('Indikator Data LPM');
+        $this->assertDatabaseMissing('data_collections', ['name' => 'Indikator Data LPM']);
+
+        $performance = IndicatorGroup::where('name', 'Indikator Data Kinerja Layanan Unit')->firstOrFail();
+        $lpm = IndicatorGroup::where('name', 'Indikator Data LPM')->firstOrFail();
+        $this->get(route('categories.show', $lpm))
+            ->assertOk()
+            ->assertSee('Indikator Data LPM')
+            ->assertSeeLivewire(CategoryTable::class);
+
+        Livewire::test(CategoryTable::class, ['groupId' => $performance->id])
+            ->set('form.code', 'MHS')
+            ->set('form.name', 'Mahasiswa')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->set('form.code', 'MHS')
+            ->set('form.name', 'Duplikat')
+            ->call('save')
+            ->assertHasErrors('form.code');
+
+        // Another indicator data may reuse the same category code.
+        Livewire::test(CategoryTable::class, ['groupId' => $lpm->id])
+            ->set('form.code', 'MHS')
+            ->set('form.name', 'Mahasiswa LPM')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSee('Mahasiswa LPM')
+            ->assertDontSee('Duplikat');
+
+        $performanceCategory = IndicatorCategory::where('group_id', $performance->id)->firstOrFail();
+        Livewire::test(CategoryTable::class, ['groupId' => $lpm->id])
+            ->call('openEditModal', $performanceCategory->id)
+            ->assertStatus(404);
+
+        Livewire::test(IndicatorDataTable::class)
+            ->call('delete', $lpm->id)
+            ->assertHasErrors('delete');
+        $empty = IndicatorGroup::create(['name' => 'Indikator Kosong']);
+        Livewire::test(IndicatorDataTable::class)
+            ->call('delete', $empty->id)
+            ->assertHasNoErrors();
+        $this->assertModelMissing($empty);
+
+        $this->actingAs($this->operator);
+        $this->get(route('categories.show', $lpm))->assertForbidden();
+        Livewire::test(IndicatorDataTable::class)->assertForbidden();
+    }
+
+    public function test_file_field_accepts_pdf_excel_and_word_uploads(): void
+    {
+        Storage::fake('local');
+        $this->indicator->update([
+            'fields' => [$this->field('amount'), array_replace($this->field('proof', 'FILE'), ['required' => true])],
+        ]);
+        $report = $this->start();
+        $entry = $report->entries()->firstOrFail();
+        $rowKey = $entry->rows[0]['key'];
+        $upload = 'fieldUploads.'.$entry->id.'.'.$rowKey.'.proof';
+
+        $component = Livewire::test(ReportEditor::class, ['reportId' => $report->id])
+            ->set('sections.'.$entry->id.'.rows.0.values.amount', 4)
+            ->set($upload, UploadedFile::fake()->create('foto.png', 10, 'image/png'))
+            ->assertHasErrors($upload)
+            ->set('sections.'.$entry->id.'.rows.0.values.proof', 'palsu.pdf')
+            ->call('submit')
+            ->assertHasErrors('sections.'.$entry->id.'.rows.0.values.proof');
+
+        $component
+            ->set($upload, UploadedFile::fake()->create('bukti.xlsx', 10, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'))
+            ->assertHasNoErrors()
+            ->assertSet('sections.'.$entry->id.'.rows.0.values.proof', 'bukti.xlsx')
+            ->call('submit')
+            ->assertHasNoErrors();
+
+        $attachment = $report->attachments()->where('field_code', 'proof')->firstOrFail();
+        $this->assertSame($rowKey, $attachment->row_key);
+        Storage::disk('local')->assertExists($attachment->path);
+        $this->assertSame('bukti.xlsx', $entry->fresh()->rows[0]['values']['proof']);
+        $this->get(route('reports.attachment', $attachment))->assertOk();
+
+        $definition = $this->indicator->fresh()->definition();
+        $definition['result_field'] = 'proof';
+        $this->expectException(ValidationException::class);
+        app(IndicatorCalculator::class)->validateDefinition($definition['fields'], [], 'SINGLE', 'proof', 'SUM', null);
+    }
+
+    public function test_assignment_lists_only_indicators_of_the_chosen_indicator_data(): void
+    {
+        $collection = DataCollection::create(['name' => 'Data LPM']);
+        $lpm = IndicatorGroup::create(['name' => 'Indikator Data LPM']);
+        $cycle = ReportingCycle::create([
+            'collection_id' => $collection->id,
+            'year' => 2030,
+            'frequency' => 'YEARLY',
+            'created_by' => $this->admin->id,
+        ]);
+        $period = $cycle->periods()->create([
+            'year' => 2030,
+            'quarter' => 1,
+            'deadline' => '2030-12-31',
+            'status' => 'OPEN',
+        ]);
+
+        $component = Livewire::test(AssignmentTable::class)
+            ->call('openCreateModal')
+            ->assertSet('indicatorGroupId', '')
+            ->set('form.period_id', $period->id)
+            ->set('form.unit_id', $this->unit->id)
+            ->set('form.indicator_id', $this->indicator->id)
+            ->set('form.responsible_user_id', $this->operator->id)
+            ->call('save')
+            ->assertHasErrors('indicatorGroupId');
+
+        // The setup indicator is not in LPM yet, so LPM shows nothing and refuses it.
+        $component->set('indicatorGroupId', (string) $lpm->id)
+            ->assertSet('form.indicator_id', '')
+            ->assertViewHas('indicators', fn ($indicators) => $indicators->isEmpty())
+            ->set('form.indicator_id', $this->indicator->id)
+            ->call('save')
+            ->assertHasErrors('form.indicator_id');
+
+        $this->indicator->category->update(['group_id' => $lpm->id]);
+
+        $component->set('indicatorGroupId', '')
+            ->set('indicatorGroupId', (string) $lpm->id)
+            ->assertViewHas('indicators', fn ($indicators) => $indicators->pluck('id')->all() === [$this->indicator->id])
+            ->set('form.indicator_id', $this->indicator->id)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('indicator_assignments', [
+            'period_id' => $period->id,
+            'unit_id' => $this->unit->id,
+            'indicator_id' => $this->indicator->id,
+        ]);
     }
 
     public function test_units_and_unassigned_accounts_cannot_manage_master_data(): void
@@ -462,6 +683,28 @@ class ReportingTest extends TestCase
             ->assertSee('periode pengisian belum dibuka atau sudah ditutup');
     }
 
+    public function test_assignment_from_period_page_uses_that_period_without_period_field(): void
+    {
+        $other = ReportingPeriod::create(['year' => 2026, 'quarter' => 2, 'deadline' => '2026-07-10', 'status' => 'OPEN']);
+        $unit = Unit::create(['code' => 'FIN', 'name' => 'Keuangan']);
+        $user = User::factory()->create(['role' => 'UNIT', 'unit_id' => $unit->id]);
+
+        Livewire::withQueryParams(['period' => $this->period->id])
+            ->test(AssignmentTable::class)
+            ->call('openCreateModal')
+            ->assertDontSee('Cari periode...')
+            ->set('form.period_id', $other->id)
+            ->set('form.unit_id', $unit->id)
+            ->set('indicatorGroupId', (string) $this->indicator->category->group_id)
+            ->set('form.indicator_id', $this->indicator->id)
+            ->set('form.responsible_user_id', $user->id)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('indicator_assignments', ['period_id' => $this->period->id, 'unit_id' => $unit->id]);
+        $this->assertDatabaseMissing('indicator_assignments', ['period_id' => $other->id]);
+    }
+
     public function test_assignment_cannot_change_after_report_is_created(): void
     {
         $this->start();
@@ -743,10 +986,10 @@ class ReportingTest extends TestCase
 
     public function test_missing_pages_explain_what_to_do(): void
     {
-        $this->get('/halaman-siblu-tidak-ada')
+        $this->get('/halaman-satudata-tidak-ada')
             ->assertNotFound()
             ->assertSee('Halaman atau data tidak ditemukan.')
-            ->assertSee('Ke beranda SIBLU');
+            ->assertSee('Ke beranda SatuData');
     }
 
     public function test_livewire_signed_upload_accepts_https_from_the_configured_proxy(): void
@@ -834,7 +1077,9 @@ class ReportingTest extends TestCase
     {
         auth()->logout();
         $this->operator->update(['active' => false, 'username' => 'operator', 'password' => 'Password123']);
-        $this->post(route('login.store'), ['email' => 'operator', 'password' => 'Password123'])->assertSessionHasErrors('email');
+        $this->get(route('login.captcha'))->assertOk();
+        $captcha = (string) session(AuthController::CAPTCHA_CODE_SESSION_KEY);
+        $this->post(route('login.store'), ['email' => 'operator', 'password' => 'Password123', 'captcha' => $captcha])->assertSessionHasErrors('email');
         $this->post(route('register.store'), ['name' => 'New', 'email' => 'new@example.test', 'password' => 'Password123', 'password_confirmation' => 'Password123', 'role' => 'ADMIN'])->assertRedirect();
         $this->assertNull(User::where('email', 'new@example.test')->firstOrFail()->role);
     }

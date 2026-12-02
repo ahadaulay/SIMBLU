@@ -187,14 +187,19 @@ class IndicatorTable extends Component
 
     public function render(): View
     {
+        $selectedCategory = $this->categoryId ? IndicatorCategory::find($this->categoryId) : null;
+
         return view('livewire.indicator-table', [
             'records' => Indicator::with('category')
                 ->when($this->categoryId, fn ($query) => $query->where('category_id', $this->categoryId))
                 ->where(fn ($q) => $q->where('name', 'like', '%'.trim($this->search).'%')->orWhere('code', 'like', '%'.trim($this->search).'%'))
                 ->orderBy('name', $this->sortDirection === 'desc' ? 'desc' : 'asc')
                 ->paginate(in_array($this->perPage, [5, 10, 25]) ? $this->perPage : 10),
-            'categories' => IndicatorCategory::orderBy('name')->get(),
-            'selectedCategory' => $this->categoryId ? IndicatorCategory::find($this->categoryId) : null,
+            'categories' => IndicatorCategory::with('group')
+                ->when($selectedCategory, fn ($query) => $query->where('group_id', $selectedCategory->group_id))
+                ->orderBy('name')
+                ->get(),
+            'selectedCategory' => $selectedCategory,
         ]);
     }
 }

@@ -3,7 +3,7 @@
 @section('title', 'Register')
 
 @section('content')
-    <h5 class="mb-2">Buat akun SIBLU</h5>
+    <h5 class="mb-2">Buat akun SatuData</h5>
     <p class="mb-4">Daftar untuk mengakses Sistem Pelaporan Kinerja Unit.</p>
 
     <form action="{{ route('register.store') }}" method="POST" class="mb-3">

@@ -14,7 +14,7 @@ class IndicatorCalculator
             'fields' => ['required', 'array', 'min:1', 'max:30'],
             'fields.*.code' => ['required', 'regex:/^[a-z][a-z0-9_]{0,29}$/', 'distinct'],
             'fields.*.label' => ['required', 'string', 'max:150'],
-            'fields.*.type' => ['required', Rule::in(['NUMBER', 'TEXT', 'DATE', 'CHOICE', 'BOOLEAN', 'CALCULATED'])],
+            'fields.*.type' => ['required', Rule::in(['NUMBER', 'TEXT', 'DATE', 'CHOICE', 'BOOLEAN', 'CALCULATED', 'FILE'])],
             'fields.*.unit' => ['nullable', 'string', 'max:50'],
             'fields.*.required' => ['required', 'boolean'],
             'fields.*.decimals' => ['required', 'integer', 'between:0,6'],
@@ -47,6 +47,10 @@ class IndicatorCalculator
             if (is_numeric($field['min'] ?? null) && is_numeric($field['max'] ?? null) && $field['min'] > $field['max']) {
                 throw ValidationException::withMessages(['fields.'.$index.'.max' => 'Maksimum tidak boleh kurang dari minimum.']);
             }
+        }
+        $fileFields = array_column(array_filter($fields, fn (array $field): bool => $field['type'] === 'FILE'), 'code');
+        if (in_array($result, $fileFields, true)) {
+            throw ValidationException::withMessages(['result_field' => 'Kolom file tidak dapat dipakai sebagai kolom hasil.']);
         }
         if (! in_array($result, array_column($fields, 'code'), true) || (! in_array($aggregation, ['DETAIL', 'DISTINCT']) && ! in_array($result, $known, true))) {
             throw ValidationException::withMessages(['result_field' => 'Pilih kolom hasil yang sesuai dengan metode rekap.']);
@@ -161,6 +165,8 @@ class IndicatorCalculator
                     'DATE' => ['date_format:Y-m-d'],
                     'BOOLEAN' => ['boolean'],
                     'CHOICE' => ['string', Rule::in($this->options($field))],
+                    // The value is the uploaded file name; the workflow checks that the upload exists.
+                    'FILE' => ['string', 'max:240'],
                     default => ['string', 'max:5000'],
                 });
                 if (in_array($field['type'], ['NUMBER', 'CALCULATED'])) {

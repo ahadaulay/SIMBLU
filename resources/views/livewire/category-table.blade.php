@@ -4,7 +4,13 @@
     @endif
     <section class="card building-table-card">
         <div class="building-table-heading">
-            <h5>Kategori Indikator</h5>
+            <div>
+                <h5 class="mb-1">Kategori Indikator</h5>
+                <a class="small" href="{{ route('categories.index') }}">
+                    <i class="ti ti-arrow-left"></i>
+                    Kembali ke Indikator
+                </a>
+            </div>
             <button class="btn btn-primary" wire:click="openCreateModal">Tambah Kategori Indikator</button>
         </div>
         <div class="building-toolbar">

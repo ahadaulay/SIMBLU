@@ -2,9 +2,11 @@
 
 namespace Database\Seeders;
 
+use App\Models\DataCollection;
 use App\Models\Indicator;
 use App\Models\IndicatorAssignment;
 use App\Models\IndicatorCategory;
+use App\Models\IndicatorGroup;
 use App\Models\ReportingCycle;
 use App\Models\ReportingPeriod;
 use App\Models\Unit;
@@ -62,10 +64,11 @@ class ReportingExampleSeeder extends Seeder
         ];
 
         $records = [];
+        $group = IndicatorGroup::firstOrCreate(['name' => IndicatorGroup::DEFAULT_NAME]);
 
         foreach ($categories as $code => $name) {
             $records[$code] = IndicatorCategory::updateOrCreate(
-                ['code' => $code],
+                ['group_id' => $group->id, 'code' => $code],
                 ['name' => $name, 'active' => true],
             );
         }
@@ -76,10 +79,14 @@ class ReportingExampleSeeder extends Seeder
     private function seedPeriods(User $admin): array
     {
         $periods = [];
+        $collection = DataCollection::firstOrCreate(
+            ['name' => DataCollection::DEFAULT_NAME],
+            ['created_by' => $admin->id],
+        );
 
         foreach ([2025 => 'previous', 2026 => 'current'] as $year => $key) {
             $cycle = ReportingCycle::updateOrCreate(
-                ['year' => $year],
+                ['collection_id' => $collection->id, 'year' => $year],
                 [
                     'frequency' => 'QUARTERLY',
                     'created_by' => $admin->id,
@@ -88,9 +95,9 @@ class ReportingExampleSeeder extends Seeder
 
             foreach (range(1, 4) as $quarter) {
                 $periods[$key][$quarter] = ReportingPeriod::updateOrCreate(
-                    ['year' => $year, 'quarter' => $quarter],
+                    ['cycle_id' => $cycle->id, 'quarter' => $quarter],
                     [
-                        'cycle_id' => $cycle->id,
+                        'year' => $year,
                         'deadline' => sprintf('%d-%02d-%02d', $year, $quarter * 3, [3 => 31, 6 => 30, 9 => 30, 12 => 31][$quarter * 3]),
                         'status' => $year === 2025 || $quarter === 1 ? 'CLOSED' : ($quarter === 3 ? 'OPEN' : 'DRAFT'),
                     ],

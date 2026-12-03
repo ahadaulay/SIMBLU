@@ -52,6 +52,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/units', [UnitController::class, 'index'])->name('units.index');
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::get('/periods', [PeriodController::class, 'index'])->name('periods.index');
+        Route::get('/periods/{period}', [PeriodController::class, 'show'])->name('periods.show');
         Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
         Route::get('/categories/{group}', [CategoryController::class, 'show'])->name('categories.show');
         Route::get('/indicators', [IndicatorController::class, 'index'])->name('indicators.index');

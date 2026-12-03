@@ -10,6 +10,7 @@ use App\Livewire\DataCollectionTable;
 use App\Livewire\ImportTable;
 use App\Livewire\IndicatorDataTable;
 use App\Livewire\IndicatorTable;
+use App\Livewire\PeriodChecklist;
 use App\Livewire\PeriodTable;
 use App\Livewire\RecapTable;
 use App\Livewire\ReportEditor;
@@ -1157,5 +1158,106 @@ class ReportingTest extends TestCase
         $definition['fields'] = [array_replace($this->field('amount', 'CHOICE'), ['options' => 'Unggul'])];
         $this->expectException(ValidationException::class);
         app(IndicatorCalculator::class)->normalize($definition, [['key' => 'single', 'label' => 'Test', 'values' => ['amount' => 'Invalid']]], true);
+    }
+
+    public function test_period_checklist_shows_summary_cards_indicator_status_and_detail_links(): void
+    {
+        $collection = DataCollection::create(['name' => 'Data Ceklis']);
+        $cycle = ReportingCycle::create([
+            'collection_id' => $collection->id,
+            'year' => 2026,
+            'frequency' => 'QUARTERLY',
+            'created_by' => $this->admin->id,
+        ]);
+        $period = $cycle->periods()->create([
+            'year' => 2026,
+            'quarter' => 1,
+            'deadline' => '2026-03-31',
+            'status' => 'OPEN',
+        ]);
+
+        Livewire::test(ReportingCycleTable::class, ['collectionId' => $collection->id])
+            ->call('openDetail', $cycle->id)
+            ->assertSee(route('periods.show', $period), false)
+            ->assertSee('Lihat Isian');
+
+        $secondIndicator = Indicator::create([
+            'category_id' => $this->indicator->category_id,
+            'code' => 'IND-2',
+            'name' => 'Jumlah Layanan Digital',
+            'form_type' => 'SINGLE',
+            'aggregation' => 'SUM',
+            'direction' => 'UP_GOOD',
+            'result_field' => 'amount',
+            'fields' => [$this->field('amount')],
+            'items' => [],
+            'created_by' => $this->admin->id,
+        ]);
+        $secondUnit = Unit::create(['code' => 'U2', 'name' => 'Unit Beta']);
+        $secondOperator = User::factory()->create(['role' => 'UNIT', 'unit_id' => $secondUnit->id]);
+        $thirdUnit = Unit::create(['code' => 'U3', 'name' => 'Unit Gamma']);
+
+        IndicatorAssignment::create(['period_id' => $period->id, 'unit_id' => $this->unit->id, 'indicator_id' => $this->indicator->id, 'required' => true, 'assigned_by' => $this->admin->id]);
+        IndicatorAssignment::create(['period_id' => $period->id, 'unit_id' => $this->unit->id, 'indicator_id' => $secondIndicator->id, 'required' => true, 'assigned_by' => $this->admin->id]);
+        IndicatorAssignment::create(['period_id' => $period->id, 'unit_id' => $secondUnit->id, 'indicator_id' => $this->indicator->id, 'required' => true, 'assigned_by' => $this->admin->id]);
+        IndicatorAssignment::create(['period_id' => $period->id, 'unit_id' => $thirdUnit->id, 'indicator_id' => $secondIndicator->id, 'required' => true, 'assigned_by' => $this->admin->id]);
+
+        // Unit 1 starts report and fills only 1 of 2 indicators (still DRAFT, not finished).
+        $firstReport = app(ReportWorkflow::class)->start($period->id, $this->operator);
+        $firstFilledEntry = $firstReport->entries()->where('indicator_id', $this->indicator->id)->firstOrFail();
+        $firstReport->entries()->whereKey($firstFilledEntry->id)->update([
+            'rows' => [['key' => 'single', 'label' => $this->indicator->name, 'values' => ['amount' => 12], 'details' => []]],
+        ]);
+
+        // Unit 2 starts report, fills its assigned indicator, and submits (completed unit).
+        $secondReport = app(ReportWorkflow::class)->start($period->id, $secondOperator);
+        $secondEntry = $secondReport->entries()->sole();
+        $this->actingAs($secondOperator);
+        Livewire::test(ReportEditor::class, ['reportId' => $secondReport->id])
+            ->set('sections.'.$secondEntry->id.'.rows.0.values.amount', 25)
+            ->call('submit')
+            ->assertHasNoErrors();
+
+        // Unit 3 has not created a report yet.
+        $this->actingAs($this->admin);
+        $this->get(route('periods.show', $period))
+            ->assertOk()
+            ->assertSee($period->label)
+            ->assertSeeLivewire(PeriodChecklist::class);
+
+        $firstDetailUrl = route('reports.show', ['report' => $firstReport, 'back' => 'period']).'#entry-'.$firstFilledEntry->id;
+        $secondDetailUrl = route('reports.show', ['report' => $secondReport, 'back' => 'period']).'#entry-'.$secondEntry->id;
+
+        Livewire::test(PeriodChecklist::class, ['periodId' => $period->id])
+            ->assertViewHas('totalIndicators', 4)
+            ->assertViewHas('filledIndicators', 2)
+            ->assertViewHas('totalUnits', 3)
+            ->assertViewHas('completedUnits', 1)
+            ->assertSee('Jumlah Indikator')
+            ->assertSee('Indikator Sudah Diisi')
+            ->assertSee('Unit Sudah Selesai')
+            ->assertSee($this->unit->name)
+            ->assertSee($secondUnit->name)
+            ->assertSee($thirdUnit->name)
+            ->assertSee($firstDetailUrl, false)
+            ->assertSee($secondDetailUrl, false)
+            ->assertSee('Belum ada laporan')
+            ->set('fillStatus', 'FILLED')
+            ->assertViewHas('unitGroups', fn ($groups) => $groups->pluck('unit_id')->all() === [$this->unit->id, $secondUnit->id])
+            ->set('fillStatus', 'UNFILLED')
+            ->assertViewHas('unitGroups', fn ($groups) => $groups->pluck('unit_id')->all() === [$this->unit->id, $thirdUnit->id])
+            ->set('fillStatus', '')
+            ->set('unitId', (string) $secondUnit->id)
+            ->assertViewHas('unitGroups', fn ($groups) => $groups->pluck('unit_id')->all() === [$secondUnit->id]);
+
+        $this->get(route('reports.show', ['report' => $firstReport, 'back' => 'period']))
+            ->assertOk()
+            ->assertSee('Kembali ke checklist periode')
+            ->assertSee(route('periods.show', $period), false)
+            ->assertSee('id="entry-'.$firstFilledEntry->id.'"', false);
+
+        $this->actingAs($this->operator);
+        $this->get(route('periods.show', $period))->assertForbidden();
+        Livewire::test(PeriodChecklist::class, ['periodId' => $period->id])->assertForbidden();
     }
 }

@@ -73,7 +73,7 @@
         @php($definition = $entry->definition)
         @php($detailField = app(\App\Services\IndicatorCalculator::class)->detailField($definition))
         @php($entryEditable = $editable)
-        <section class="card p-3 report-entry" wire:key="entry-{{ $entry->id }}">
+        <section id="entry-{{ $entry->id }}" class="card p-3 report-entry" wire:key="entry-{{ $entry->id }}">
             <h5 class="report-entry-title d-flex justify-content-between align-items-baseline gap-3">
                 <span>{{ $loop->iteration }}. {{ $definition['name'] }}</span>
                 <small class="text-muted text-nowrap">{{ $entry->required ? 'Wajib' : 'Opsional' }} · v{{ $definition['version'] }}</small>

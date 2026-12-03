@@ -58,7 +58,7 @@
                                             </a>
                                             <a
                                                 class="btn btn-sm btn-outline-secondary"
-                                                href="{{ route('reports.index') }}"
+                                                href="{{ route('periods.show', $period) }}"
                                             >
                                                 Lihat Isian
                                             </a>

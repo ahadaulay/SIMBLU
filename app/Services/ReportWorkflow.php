@@ -697,21 +697,44 @@ class ReportWorkflow
         }
         $valid = 0;
         foreach ($entries as $entry) {
-            try {
-                $noActivity = $entry->effectiveNoActivity();
-                $this->calculator->normalize($entry->definition, $entry->effectiveRows(), true, $noActivity);
-                if (($entry->definition['requires_explanation'] || $noActivity) && blank($entry->explanation)) {
-                    continue;
-                }
-                if ($entry->definition['requires_attachment'] && ! $this->hasEntryAttachment($report, $entry)) {
-                    continue;
-                }
+            if ($this->isEntryComplete($report, $entry)) {
                 $valid++;
-            } catch (ValidationException) {
-                continue;
             }
         }
 
         return (int) round(100 * $valid / $entries->count());
+    }
+
+    public function isEntryComplete(UnitReport $report, ReportEntry $entry, bool $requireData = false): bool
+    {
+        $noActivity = $entry->effectiveNoActivity();
+        $rows = $entry->effectiveRows();
+
+        if ($requireData && ! $noActivity) {
+            $hasData = collect($rows)->contains(
+                fn (array $row): bool => ($row['details'] ?? []) !== []
+                    || collect($row['values'] ?? [])->contains(
+                        fn ($value): bool => $value !== null && $value !== ''
+                    )
+            );
+
+            if (! $hasData) {
+                return false;
+            }
+        }
+
+        try {
+            $this->calculator->normalize($entry->definition, $rows, true, $noActivity);
+            if (($entry->definition['requires_explanation'] || $noActivity) && blank($entry->explanation)) {
+                return false;
+            }
+            if ($entry->definition['requires_attachment'] && ! $this->hasEntryAttachment($report, $entry)) {
+                return false;
+            }
+
+            return true;
+        } catch (ValidationException) {
+            return false;
+        }
     }
 }

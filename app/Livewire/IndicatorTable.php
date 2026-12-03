@@ -29,11 +29,13 @@ class IndicatorTable extends Component
 
     public string $search = '';
 
+    public string $topicFilter = '';
+
     public int $perPage = 10;
 
     public string $sortDirection = 'asc';
 
-    public array $form = ['category_id' => '', 'code' => '', 'name' => '', 'description' => '', 'form_type' => 'SINGLE', 'aggregation' => 'SUM', 'direction' => 'NEUTRAL', 'result_field' => 'amount', 'denominator_field' => '', 'ratio_scale' => 1, 'requires_attachment' => false, 'requires_explanation' => false, 'active' => true];
+    public array $form = ['category_id' => '', 'code' => '', 'name' => '', 'description' => '', 'satudata_topic' => '', 'satudata_keywords' => '', 'satudata_public' => false, 'form_type' => 'SINGLE', 'aggregation' => 'SUM', 'direction' => 'NEUTRAL', 'result_field' => 'amount', 'denominator_field' => '', 'ratio_scale' => 1, 'requires_attachment' => false, 'requires_explanation' => false, 'active' => true];
 
     public array $fields = [['code' => 'amount', 'label' => 'Jumlah', 'type' => 'NUMBER', 'unit' => '', 'required' => true, 'decimals' => 0, 'min' => 0, 'max' => '', 'options' => '', 'operation' => 'SUM', 'operands' => '']];
 
@@ -63,6 +65,11 @@ class IndicatorTable extends Component
     }
 
     public function updatingSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingTopicFilter(): void
     {
         $this->resetPage();
     }
@@ -103,6 +110,9 @@ class IndicatorTable extends Component
         $this->editingId = $id;
         $this->editingVersion = $indicator->version;
         $this->form = $indicator->only(array_keys($this->form));
+        $this->form['satudata_topic'] = (string) ($this->form['satudata_topic'] ?? '');
+        $this->form['satudata_keywords'] = (string) ($this->form['satudata_keywords'] ?? '');
+        $this->form['satudata_public'] = (bool) ($this->form['satudata_public'] ?? false);
         $this->fields = $indicator->fields;
         $this->items = $indicator->items;
         $this->fieldIdentities = array_map(Indicator::partIdentity(...), $this->fields);
@@ -149,6 +159,9 @@ class IndicatorTable extends Component
             'form.code' => ['required', 'alpha_dash:ascii', 'max:30', Rule::unique('indicators', 'code')->ignore($this->editingId)],
             'form.name' => ['required', 'string', 'max:255'],
             'form.description' => ['nullable', 'string', 'max:5000'],
+            'form.satudata_topic' => ['nullable', Rule::in(array_keys(config('reporting.satudata_topics', [])))],
+            'form.satudata_keywords' => ['nullable', 'string', 'max:500'],
+            'form.satudata_public' => ['boolean'],
             'form.form_type' => ['required', Rule::in(['SINGLE', 'FIXED', 'DYNAMIC'])],
             'form.aggregation' => ['required', Rule::in(array_keys(config('reporting.aggregations')))],
             'form.direction' => ['required', Rule::in(['UP_GOOD', 'DOWN_GOOD', 'NEUTRAL'])],
@@ -157,23 +170,42 @@ class IndicatorTable extends Component
             'form.ratio_scale' => ['required', Rule::in([1, 100])],
             'form.requires_attachment' => ['boolean'], 'form.requires_explanation' => ['boolean'], 'form.active' => ['boolean'],
         ])['form'];
+        $data['satudata_topic'] = ($data['satudata_topic'] ?? '') !== '' ? $data['satudata_topic'] : null;
+        $data['satudata_keywords'] = trim((string) ($data['satudata_keywords'] ?? '')) ?: null;
         $calculator->validateDefinition($this->fields, $this->items, $data['form_type'], $data['result_field'], $data['aggregation'], $data['denominator_field'] ?: null);
-        DB::transaction(function () use ($data): void {
+        $versionBumped = false;
+        DB::transaction(function () use ($data, &$versionBumped): void {
             $indicator = $this->editingId ? Indicator::lockForUpdate()->findOrFail($this->editingId) : new Indicator;
             if ($indicator->exists && $indicator->version !== $this->editingVersion) {
                 throw ValidationException::withMessages(['form.name' => 'Formulir diubah admin lain. Muat ulang sebelum menyimpan.']);
             }
+            $identifiedFields = $this->identifyParts($this->fields, $this->fieldIdentities);
+            $identifiedItems = $this->identifyParts($this->items, $this->itemIdentities);
+            $structuralChanged = ! $indicator->exists
+                || Indicator::structuralSignature($indicator->getAttributes(), $indicator->fields ?? [], $indicator->items ?? [])
+                !== Indicator::structuralSignature($data, $identifiedFields, $identifiedItems);
+
             $indicator->fill($data + [
-                'fields' => $this->identifyParts($this->fields, $this->fieldIdentities),
-                'items' => $this->identifyParts($this->items, $this->itemIdentities),
+                'fields' => $identifiedFields,
+                'items' => $identifiedItems,
             ]);
-            $indicator->version = $indicator->exists ? $indicator->version + 1 : 1;
+            if (! $indicator->exists) {
+                $indicator->version = 1;
+            } elseif ($structuralChanged) {
+                $indicator->version = $indicator->version + 1;
+                $versionBumped = true;
+            }
             $indicator->created_by ??= auth()->id();
             $indicator->save();
         });
         $this->dispatch('close-indicator-modal');
         $this->resetForm();
-        session()->flash('success', 'Indikator disimpan. Laporan yang sudah dibuat tetap memakai versi sebelumnya.');
+        session()->flash(
+            'success',
+            $versionBumped
+                ? 'Indikator disimpan. Laporan yang sudah dibuat tetap memakai versi sebelumnya.'
+                : 'Indikator dan index SatuData disimpan.'
+        );
     }
 
     private function identifyParts(array $parts, array $identities): array
@@ -188,11 +220,16 @@ class IndicatorTable extends Component
     public function render(): View
     {
         $selectedCategory = $this->categoryId ? IndicatorCategory::find($this->categoryId) : null;
+        $search = trim($this->search);
 
         return view('livewire.indicator-table', [
             'records' => Indicator::with('category')
                 ->when($this->categoryId, fn ($query) => $query->where('category_id', $this->categoryId))
-                ->where(fn ($q) => $q->where('name', 'like', '%'.trim($this->search).'%')->orWhere('code', 'like', '%'.trim($this->search).'%'))
+                ->when($this->topicFilter !== '', fn ($query) => $query->where('satudata_topic', $this->topicFilter))
+                ->when($search !== '', fn ($q) => $q->where(fn ($inner) => $inner
+                    ->where('name', 'like', '%'.$search.'%')
+                    ->orWhere('code', 'like', '%'.$search.'%')
+                    ->orWhere('satudata_keywords', 'like', '%'.$search.'%')))
                 ->orderBy('name', $this->sortDirection === 'desc' ? 'desc' : 'asc')
                 ->paginate(in_array($this->perPage, [5, 10, 25]) ? $this->perPage : 10),
             'categories' => IndicatorCategory::with('group')

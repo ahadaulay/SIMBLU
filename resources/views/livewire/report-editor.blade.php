@@ -104,7 +104,11 @@
                         <table class="table table-bordered align-middle">
                             <thead>
                                 <tr>
-                                    <th>Butir / uraian</th>
+                                    @if($definition['form_type'] === 'DYNAMIC')
+                                        <th style="width:56px">No.</th>
+                                    @else
+                                        <th>Butir / uraian</th>
+                                    @endif
                                     @foreach($definition['fields'] as $field)
                                         <th>{{ $field['label'] }} {{ $field['required'] ? '*' : '' }}<small class="d-block">{{ $field['unit'] }}</small>
                                         </th>
@@ -120,16 +124,11 @@
                             <tbody>
                                 @foreach($sections[$entry->id]['rows'] as $index=>$row)
                                     <tr wire:key="row-{{ $entry->id }}-{{ $row['key'] }}">
-                                        <td style="min-width:180px">
-                                            @if($definition['form_type'] === 'DYNAMIC')
-                                                @php($labelPath = 'sections.'.$entry->id.'.rows.'.$index.'.label')
-                                                <label class="visually-hidden" for="row-{{ $entry->id }}-{{ $index }}">Uraian baris</label>
-                                                <input id="row-{{ $entry->id }}-{{ $index }}" class="form-control @error($labelPath) is-invalid @enderror" wire:model="{{ $labelPath }}" @disabled(!$entryEditable)>
-                                                @error($labelPath)<div class="invalid-feedback">{{ $message }}</div>@enderror
-                                            @else
-                                                {{ $row['label'] }}
-                                            @endif
-                                        </td>
+                                        @if($definition['form_type'] === 'DYNAMIC')
+                                            <td class="text-center text-muted">{{ $index + 1 }}</td>
+                                        @else
+                                            <td style="min-width:180px">{{ $row['label'] }}</td>
+                                        @endif
                                         @foreach($definition['fields'] as $field)
                                             @php($path = 'sections.'.$entry->id.'.rows.'.$index.'.values.'.$field['code'])
                                             @php($inputId = 'value-'.$entry->id.'-'.$index.'-'.$field['code'])

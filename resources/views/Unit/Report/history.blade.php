@@ -12,11 +12,11 @@
 <table class="table">
 <thead>
 <tr>
-<th>Butir</th>@foreach($entry['definition']['fields'] as $field)<th>{{ $field['label'] }}</th>@endforeach
+<th>{{ ($entry['definition']['form_type'] ?? '') === 'DYNAMIC' ? 'No.' : 'Butir' }}</th>@foreach($entry['definition']['fields'] as $field)<th>{{ $field['label'] }}</th>@endforeach
 </tr>
 </thead>
 <tbody>@foreach($entry['rows'] as $row)<tr>
-<td>{{ $row['label'] }}</td>@foreach($entry['definition']['fields'] as $field)<td>{{ $row['values'][$field['code']] ?? '—' }}</td>@endforeach
+<td>{{ ($entry['definition']['form_type'] ?? '') === 'DYNAMIC' ? $loop->iteration : $row['label'] }}</td>@foreach($entry['definition']['fields'] as $field)<td>{{ $row['values'][$field['code']] ?? '—' }}</td>@endforeach
 </tr>@endforeach
 </tbody>
 </table>

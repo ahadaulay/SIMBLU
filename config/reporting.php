@@ -13,5 +13,13 @@ return [
     'attachment_types' => ['pdf', 'xlsx', 'docx'],
     'field_file_types' => ['pdf', 'xls', 'xlsx', 'docx'],
     'statuses' => ['DRAFT' => 'Draf', 'SUBMITTED' => 'Diajukan', 'REVISION' => 'Perlu revisi', 'VERIFIED' => 'Terverifikasi'],
+    'satudata_topics' => [
+        'AKADEMIK' => 'Akademik & Kemahasiswaan',
+        'SDM' => 'SDM & Kepegawaian',
+        'PENELITIAN' => 'Penelitian, Pengabdian & Kerja Sama',
+        'SARPRAS' => 'Sarana, Prasarana & Layanan Umum',
+        'MUTU' => 'Mutu, Akreditasi & Pengawasan',
+        'LAYANAN_UPT' => 'Layanan UPT & Penunjang',
+    ],
     'aggregations' => ['SUM' => 'Jumlah realisasi', 'LAST' => 'Posisi terakhir', 'AVERAGE' => 'Rata-rata', 'MIN' => 'Minimum', 'MAX' => 'Maksimum', 'RATIO' => 'Rasio dari total sumber', 'DISTINCT' => 'Jumlah identitas unik', 'DETAIL' => 'Rincian tanpa total'],
 ];

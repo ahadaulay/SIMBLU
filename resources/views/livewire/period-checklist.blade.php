@@ -187,12 +187,13 @@
                                         </td>
                                         <td class="text-end">
                                             @if($item['report'] && $item['entry'])
-                                                <a
+                                                <button
+                                                    type="button"
                                                     class="btn btn-sm {{ $item['filled'] ? 'btn-primary' : 'btn-outline-secondary' }}"
-                                                    href="{{ route('reports.show', ['report' => $item['report'], 'back' => 'period']) }}#entry-{{ $item['entry']->id }}"
+                                                    wire:click="viewEntry({{ $item['entry']->id }})"
                                                 >
                                                     Lihat
-                                                </a>
+                                                </button>
                                             @else
                                                 <button type="button" class="btn btn-sm btn-outline-secondary" disabled>
                                                     Belum ada laporan
@@ -216,4 +217,199 @@
             @endforelse
         </div>
     </section>
+
+    <div class="modal fade" id="checklistEntryModal" tabindex="-1" aria-labelledby="checklistEntryModalTitle" wire:ignore.self>
+        <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title mb-1" id="checklistEntryModalTitle">
+                            {{ $selectedEntry['indicator_name'] ?? 'Detail Isian Indikator' }}
+                        </h5>
+                        @if($selectedEntry)
+                            <div class="d-flex flex-wrap align-items-center gap-2 small text-muted">
+                                <span>{{ $selectedEntry['unit_name'] }}</span>
+                                <span>·</span>
+                                <span>{{ $selectedEntry['indicator_code'] }}</span>
+                                @if($selectedEntry['category_name'])
+                                    <span>· {{ $selectedEntry['category_name'] }}</span>
+                                @endif
+                                <span class="badge {{ $selectedEntry['required'] ? 'bg-light-primary text-primary' : 'bg-light text-muted' }}">
+                                    {{ $selectedEntry['required'] ? 'Wajib' : 'Opsional' }}
+                                </span>
+                                <span class="badge {{ $selectedEntry['filled'] ? 'bg-light-success text-success' : 'bg-light-danger text-danger' }}">
+                                    {{ $selectedEntry['filled'] ? 'Sudah diisi' : 'Belum diisi' }}
+                                </span>
+                            </div>
+                        @endif
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+
+                <div class="modal-body">
+                    @if($selectedEntry)
+                        @php
+                            $definition = $selectedEntry['definition'];
+                            $calculator = app(\App\Services\IndicatorCalculator::class);
+                            $detailField = $selectedEntry['detail_field'];
+                            $entryAttachments = $selectedEntry['attachments']->whereNull('field_code');
+                        @endphp
+
+                        @if(!empty($definition['description']))
+                            <p class="text-muted">{{ $definition['description'] }}</p>
+                        @endif
+
+                        <p class="small text-muted mb-3">
+                            Penanggung jawab: <strong>{{ $selectedEntry['responsible_name'] ?: '-' }}</strong>
+                        </p>
+
+                        @if($selectedEntry['no_activity'])
+                            <div class="alert alert-info py-2">
+                                Tidak ada kegiatan pada indikator ini.
+                            </div>
+                        @endif
+
+                        <div class="table-responsive mb-3">
+                            <table class="table table-bordered align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        @if($definition['form_type'] === 'DYNAMIC')
+                                            <th style="width: 56px">No.</th>
+                                        @else
+                                            <th>Butir / uraian</th>
+                                        @endif
+                                        @foreach($definition['fields'] as $field)
+                                            <th>
+                                                {{ $field['label'] }}
+                                                @if(!empty($field['unit']))
+                                                    <small class="d-block text-muted fw-normal">{{ $field['unit'] }}</small>
+                                                @endif
+                                            </th>
+                                        @endforeach
+                                        @if($detailField)
+                                            <th>Detail</th>
+                                        @endif
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @forelse($selectedEntry['rows'] as $rowIndex => $row)
+                                        <tr>
+                                            @if($definition['form_type'] === 'DYNAMIC')
+                                                <td class="text-center text-muted">{{ $rowIndex + 1 }}</td>
+                                            @else
+                                                <td>{{ $row['label'] ?? '-' }}</td>
+                                            @endif
+                                            @foreach($definition['fields'] as $field)
+                                                @php
+                                                    $rawValue = $calculator->fieldValue($field, $row['values'] ?? []);
+                                                @endphp
+                                                <td>
+                                                    @if($field['type'] === 'BOOLEAN')
+                                                        @if($rawValue === '1' || $rawValue === 1 || $rawValue === true)
+                                                            Ya
+                                                        @elseif($rawValue === '0' || $rawValue === 0 || $rawValue === false)
+                                                            Tidak
+                                                        @else
+                                                            <span class="text-muted">—</span>
+                                                        @endif
+                                                    @elseif($field['type'] === 'FILE')
+                                                        @php
+                                                            $fieldFile = $selectedEntry['attachments']
+                                                                ->where('row_key', $row['key'] ?? null)
+                                                                ->where('field_code', $field['code'])
+                                                                ->sortByDesc('id')
+                                                                ->first();
+                                                        @endphp
+                                                        @if($fieldFile && filled(($row['values'] ?? [])[$field['code']] ?? null))
+                                                            <a class="text-break" href="{{ route('reports.attachment', $fieldFile) }}">
+                                                                <i class="ti ti-file"></i> {{ $fieldFile->name }}
+                                                            </a>
+                                                        @elseif(filled($rawValue))
+                                                            {{ $rawValue }}
+                                                        @else
+                                                            <span class="text-muted">—</span>
+                                                        @endif
+                                                    @elseif(filled($rawValue))
+                                                        {{ $rawValue }}
+                                                    @else
+                                                        <span class="text-muted">—</span>
+                                                    @endif
+                                                </td>
+                                            @endforeach
+                                            @if($detailField)
+                                                <td>
+                                                    @if(!empty($row['details']))
+                                                        <ul class="list-unstyled mb-0 small">
+                                                            @foreach($row['details'] as $detail)
+                                                                <li>
+                                                                    {{ $detail['name'] ?? '-' }}:
+                                                                    <strong>{{ is_numeric($detail['amount'] ?? null) ? number_format((float) $detail['amount'], (int) $detailField['decimals'], ',', '.') : '-' }}</strong>
+                                                                </li>
+                                                            @endforeach
+                                                        </ul>
+                                                    @else
+                                                        <span class="text-muted">—</span>
+                                                    @endif
+                                                </td>
+                                            @endif
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td colspan="{{ 1 + count($definition['fields']) + ($detailField ? 1 : 0) }}" class="text-center text-muted">
+                                                Belum ada baris isian.
+                                            </td>
+                                        </tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="fw-semibold small text-muted mb-1">Penjelasan / alasan kondisi</div>
+                            <div class="border rounded p-2 bg-light" style="white-space: pre-line">{{ filled($selectedEntry['explanation']) ? $selectedEntry['explanation'] : '-' }}</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="fw-semibold small text-muted mb-1">Lampiran</div>
+                            @forelse($entryAttachments as $attachment)
+                                <div class="mb-1">
+                                    <a class="text-break" href="{{ route('reports.attachment', $attachment) }}">
+                                        <i class="ti ti-paperclip me-1"></i>{{ $attachment->name }}
+                                    </a>
+                                </div>
+                            @empty
+                                <span class="text-muted small">Tidak ada lampiran.</span>
+                            @endforelse
+                        </div>
+
+                        @if($selectedEntry['notes']->isNotEmpty())
+                            <div>
+                                <div class="fw-semibold small text-muted mb-1">Catatan verifikasi</div>
+                                @foreach($selectedEntry['notes'] as $note)
+                                    <div class="border rounded p-2 mb-2">
+                                        <div style="white-space: pre-line">{{ $note->note }}</div>
+                                        <small class="text-muted">
+                                            {{ $note->user->name }} · {{ $note->resolved_at ? 'Diselesaikan' : 'Terbuka' }}
+                                        </small>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
+                    @endif
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @script
+        <script>
+            $wire.on('open-checklist-entry-modal', () => {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('checklistEntryModal')).show();
+            });
+        </script>
+    @endscript
 </div>

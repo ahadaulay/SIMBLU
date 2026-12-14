@@ -1225,9 +1225,6 @@ class ReportingTest extends TestCase
             ->assertSee($period->label)
             ->assertSeeLivewire(PeriodChecklist::class);
 
-        $firstDetailUrl = route('reports.show', ['report' => $firstReport, 'back' => 'period']).'#entry-'.$firstFilledEntry->id;
-        $secondDetailUrl = route('reports.show', ['report' => $secondReport, 'back' => 'period']).'#entry-'.$secondEntry->id;
-
         Livewire::test(PeriodChecklist::class, ['periodId' => $period->id])
             ->assertViewHas('totalIndicators', 4)
             ->assertViewHas('filledIndicators', 2)
@@ -1239,9 +1236,16 @@ class ReportingTest extends TestCase
             ->assertSee($this->unit->name)
             ->assertSee($secondUnit->name)
             ->assertSee($thirdUnit->name)
-            ->assertSee($firstDetailUrl, false)
-            ->assertSee($secondDetailUrl, false)
+            ->assertSee('wire:click="viewEntry('.$firstFilledEntry->id.')"', false)
+            ->assertSee('wire:click="viewEntry('.$secondEntry->id.')"', false)
+            ->assertDontSee('#entry-'.$firstFilledEntry->id, false)
             ->assertSee('Belum ada laporan')
+            ->call('viewEntry', $firstFilledEntry->id)
+            ->assertDispatched('open-checklist-entry-modal')
+            ->assertViewHas('selectedEntry', fn (?array $entry): bool => $entry !== null
+                && $entry['indicator_id'] === $this->indicator->id
+                && ($entry['rows'][0]['values']['amount'] ?? null) === 12)
+            ->assertSeeHtml('<h5 class="modal-title mb-1" id="checklistEntryModalTitle">'."\n".'                            '.$this->indicator->name)
             ->set('fillStatus', 'FILLED')
             ->assertViewHas('unitGroups', fn ($groups) => $groups->pluck('unit_id')->all() === [$this->unit->id, $secondUnit->id])
             ->set('fillStatus', 'UNFILLED')
@@ -1250,11 +1254,20 @@ class ReportingTest extends TestCase
             ->set('unitId', (string) $secondUnit->id)
             ->assertViewHas('unitGroups', fn ($groups) => $groups->pluck('unit_id')->all() === [$secondUnit->id]);
 
+        $otherPeriod = $cycle->periods()->create([
+            'year' => 2026,
+            'quarter' => 2,
+            'deadline' => '2026-06-30',
+            'status' => 'OPEN',
+        ]);
+        Livewire::test(PeriodChecklist::class, ['periodId' => $otherPeriod->id])
+            ->call('viewEntry', $firstFilledEntry->id)
+            ->assertNotFound();
+
         $this->get(route('reports.show', ['report' => $firstReport, 'back' => 'period']))
             ->assertOk()
             ->assertSee('Kembali ke checklist periode')
-            ->assertSee(route('periods.show', $period), false)
-            ->assertSee('id="entry-'.$firstFilledEntry->id.'"', false);
+            ->assertSee(route('periods.show', $period), false);
 
         $this->actingAs($this->operator);
         $this->get(route('periods.show', $period))->assertForbidden();

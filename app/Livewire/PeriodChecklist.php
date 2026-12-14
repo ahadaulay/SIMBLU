@@ -3,8 +3,10 @@
 namespace App\Livewire;
 
 use App\Models\IndicatorAssignment;
+use App\Models\ReportEntry;
 use App\Models\ReportingPeriod;
 use App\Models\UnitReport;
+use App\Services\IndicatorCalculator;
 use App\Services\ReportWorkflow;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
@@ -23,6 +25,8 @@ class PeriodChecklist extends Component
 
     public string $fillStatus = '';
 
+    public ?int $selectedEntryId = null;
+
     public function mount(int $periodId): void
     {
         $this->periodId = ReportingPeriod::findOrFail($periodId)->id;
@@ -31,6 +35,18 @@ class PeriodChecklist extends Component
     public function boot(): void
     {
         Gate::authorize('reporting-admin');
+    }
+
+    public function viewEntry(int $entryId): void
+    {
+        $exists = ReportEntry::query()
+            ->whereKey($entryId)
+            ->whereHas('report', fn ($query) => $query->where('period_id', $this->periodId))
+            ->exists();
+        abort_unless($exists, 404);
+
+        $this->selectedEntryId = $entryId;
+        $this->dispatch('open-checklist-entry-modal');
     }
 
     public function render(ReportWorkflow $workflow): View
@@ -119,6 +135,25 @@ class PeriodChecklist extends Component
             })
             ->values();
 
+        $selectedEntry = null;
+        if ($this->selectedEntryId !== null) {
+            $selectedItem = $items->first(fn (array $row): bool => $row['entry']?->id === $this->selectedEntryId);
+            if ($selectedItem) {
+                $entry = $selectedItem['entry'];
+                $entryReport = $selectedItem['report'];
+                $definition = $entry->definition;
+
+                $selectedEntry = $selectedItem + [
+                    'definition' => $definition,
+                    'detail_field' => app(IndicatorCalculator::class)->detailField($definition),
+                    'rows' => $entry->effectiveRows(),
+                    'explanation' => $entry->explanation,
+                    'attachments' => $entryReport->attachments->where('entry_id', $entry->id)->values(),
+                    'notes' => $entryReport->notes()->where('entry_id', $entry->id)->with('user')->latest('id')->get(),
+                ];
+            }
+        }
+
         return view('livewire.period-checklist', [
             'period' => $period,
             'totalIndicators' => $items->count(),
@@ -127,6 +162,7 @@ class PeriodChecklist extends Component
             'completedUnits' => $unitSummaries->where('completed', true)->count(),
             'units' => $unitSummaries->values(),
             'unitGroups' => $unitGroups,
+            'selectedEntry' => $selectedEntry,
         ]);
     }
 }

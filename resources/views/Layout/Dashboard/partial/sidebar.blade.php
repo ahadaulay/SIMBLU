@@ -1,7 +1,7 @@
 <aside class="left-sidebar">
     <div>
         <div class="brand-logo d-flex align-items-center justify-content-between">
-            <a href="{{ route('dashboard') }}" class="text-nowrap logo-img d-flex align-items-center gap-2" aria-label="SIBLU - Dashboard">
+            <a href="{{ route('dashboard') }}" class="text-nowrap logo-img d-flex align-items-center gap-2" aria-label="SatuData - Dashboard">
                 <img
                     src="{{ asset('sneat/assets/img/favicon/logouin.png') }}"
                     width="40"
@@ -9,7 +9,7 @@
                     class="object-fit-contain"
                     alt="Logo UIN Syahada Padangsidimpuan"
                 >
-                <span class="fs-7 fw-bold text-dark">SIBLU</span>
+                <span class="fs-7 fw-bold text-dark">SatuData</span>
             </a>
 
             <button class="close-btn d-xl-none d-block sidebartoggler border-0 bg-transparent" id="sidebarCollapse" type="button" aria-label="Tutup menu">
@@ -30,11 +30,11 @@
                     @php
                         $sidebarSections = [
                             [
-                                'label' => 'MASTER SIBLU',
+                                'label' => 'MASTER SATUDATA',
                                 'items' => [
                                     [['units.*', 'users.*'], 'units.index', 'ti-hierarchy-3', 'Unit Kerja'],
-                                    [['categories.*', 'indicators.*', 'metrics.*'], 'categories.index', 'ti-category-2', 'Kategori Indikator'],
-                                    [['periods.*', 'assignments.*'], 'periods.index', 'ti-calendar-event', 'Periode Tahun'],
+                                    [['categories.*', 'indicators.*', 'metrics.*'], 'categories.index', 'ti-category-2', 'Indikator'],
+                                    [['periods.*', 'assignments.*'], 'periods.index', 'ti-database', 'Pengumpulan Data'],
                                 ],
                             ],
                             [

@@ -14,7 +14,7 @@ class IndicatorCalculator
             'fields' => ['required', 'array', 'min:1', 'max:30'],
             'fields.*.code' => ['required', 'regex:/^[a-z][a-z0-9_]{0,29}$/', 'distinct'],
             'fields.*.label' => ['required', 'string', 'max:150'],
-            'fields.*.type' => ['required', Rule::in(['NUMBER', 'TEXT', 'DATE', 'CHOICE', 'BOOLEAN', 'CALCULATED'])],
+            'fields.*.type' => ['required', Rule::in(['NUMBER', 'TEXT', 'DATE', 'CHOICE', 'BOOLEAN', 'CALCULATED', 'FILE'])],
             'fields.*.unit' => ['nullable', 'string', 'max:50'],
             'fields.*.required' => ['required', 'boolean'],
             'fields.*.decimals' => ['required', 'integer', 'between:0,6'],
@@ -47,6 +47,10 @@ class IndicatorCalculator
             if (is_numeric($field['min'] ?? null) && is_numeric($field['max'] ?? null) && $field['min'] > $field['max']) {
                 throw ValidationException::withMessages(['fields.'.$index.'.max' => 'Maksimum tidak boleh kurang dari minimum.']);
             }
+        }
+        $fileFields = array_column(array_filter($fields, fn (array $field): bool => $field['type'] === 'FILE'), 'code');
+        if (in_array($result, $fileFields, true)) {
+            throw ValidationException::withMessages(['result_field' => 'Kolom file tidak dapat dipakai sebagai kolom hasil.']);
         }
         if (! in_array($result, array_column($fields, 'code'), true) || (! in_array($aggregation, ['DETAIL', 'DISTINCT']) && ! in_array($result, $known, true))) {
             throw ValidationException::withMessages(['result_field' => 'Pilih kolom hasil yang sesuai dengan metode rekap.']);
@@ -122,7 +126,7 @@ class IndicatorCalculator
         Validator::make(['rows' => $rows], [
             'rows' => ['array', 'max:500', $complete ? 'min:1' : 'min:0'],
             'rows.*.key' => ['required', 'string', 'max:50', 'distinct'],
-            'rows.*.label' => [$complete ? 'required' : 'nullable', 'string', 'max:255'],
+            'rows.*.label' => [! $dynamic && $complete ? 'required' : 'nullable', 'string', 'max:255'],
             'rows.*.values' => ['present', 'array'],
             'rows.*.details' => ['sometimes', 'array', 'max:500'],
             'rows.*.details.*.name' => [$complete ? 'required' : 'nullable', 'string', 'max:255'],
@@ -161,6 +165,8 @@ class IndicatorCalculator
                     'DATE' => ['date_format:Y-m-d'],
                     'BOOLEAN' => ['boolean'],
                     'CHOICE' => ['string', Rule::in($this->options($field))],
+                    // The value is the uploaded file name; the workflow checks that the upload exists.
+                    'FILE' => ['string', 'max:240'],
                     default => ['string', 'max:5000'],
                 });
                 if (in_array($field['type'], ['NUMBER', 'CALCULATED'])) {
@@ -198,13 +204,50 @@ class IndicatorCalculator
 
             $normalized[] = [
                 'key' => $row['key'],
-                'label' => $dynamic ? $row['label'] : $expected[$index]['label'],
+                'label' => $dynamic ? $this->dynamicRowLabel($definition, $row, $values, $index) : $expected[$index]['label'],
                 'values' => $values,
                 'details' => $details,
             ];
         }
 
         return $normalized;
+    }
+
+    private function dynamicRowLabel(array $definition, array $row, array $values, int $index): string
+    {
+        $explicit = trim((string) ($row['label'] ?? ''));
+
+        if ($explicit !== '') {
+            return mb_substr($explicit, 0, 255);
+        }
+
+        foreach ($definition['fields'] as $field) {
+            if (! in_array($field['type'] ?? '', ['TEXT', 'CHOICE'], true)) {
+                continue;
+            }
+
+            $value = trim((string) ($values[$field['code']] ?? ''));
+
+            if ($value !== '') {
+                return mb_substr($value, 0, 255);
+            }
+        }
+
+        foreach ($definition['fields'] as $field) {
+            $raw = $values[$field['code']] ?? null;
+
+            if ($raw === null || $raw === '') {
+                continue;
+            }
+
+            $text = is_bool($raw) ? ($raw ? 'Ya' : 'Tidak') : trim((string) $raw);
+
+            if ($text !== '') {
+                return mb_substr($text, 0, 255);
+            }
+        }
+
+        return 'Baris '.($index + 1);
     }
 
     public function aggregate(array $definition, array $periodRows): mixed

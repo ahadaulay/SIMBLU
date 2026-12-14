@@ -8,11 +8,19 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ReportingCycle extends Model
 {
-    protected $fillable = ['year', 'frequency', 'created_by'];
+    protected $fillable = ['collection_id', 'year', 'frequency', 'created_by'];
+
+    // Period labels show the collection name, so load it with every cycle to avoid one query per row.
+    protected $with = ['collection'];
 
     protected function casts(): array
     {
         return ['year' => 'integer'];
+    }
+
+    public function collection(): BelongsTo
+    {
+        return $this->belongsTo(DataCollection::class, 'collection_id');
     }
 
     public function creator(): BelongsTo
@@ -30,6 +38,7 @@ class ReportingCycle extends Model
         return match ($this->frequency) {
             'MONTHLY' => 'Bulanan',
             'SEMESTERLY' => 'Semesteran',
+            'YEARLY' => 'Tahunan',
             default => 'Triwulanan',
         };
     }

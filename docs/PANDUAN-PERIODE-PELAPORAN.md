@@ -1,10 +1,10 @@
-# Panduan Periode Pelaporan SIBLU
+# Panduan Periode Pelaporan SatuData
 
-Dokumen ini menjelaskan cara kerja fitur **Periode Tahun** pada SIBLU dari persiapan data sampai laporan akhir. Penjelasan mengikuti perilaku aplikasi yang tersedia saat ini.
+Dokumen ini menjelaskan cara kerja fitur **Periode Tahun** pada SatuData dari persiapan data sampai laporan akhir. Penjelasan mengikuti perilaku aplikasi yang tersedia saat ini.
 
 ## Cara menggunakan panduan ini
 
-Jika baru mempelajari SIBLU, baca bagian 1 sampai 7 terlebih dahulu untuk memahami hubungan master, periode, dan penugasan. Setelah itu:
+Jika baru mempelajari SatuData, baca bagian 1 sampai 7 terlebih dahulu untuk memahami hubungan master, periode, dan penugasan. Setelah itu:
 
 - admin mempelajari bagian 8 sampai 18;
 - operator unit memusatkan perhatian pada bagian 9 dan 10;
@@ -123,7 +123,7 @@ Setiap unit harus memiliki:
 - status aktif;
 - unit induk jika diperlukan.
 
-Menu: **Master SIBLU → Unit Kerja**.
+Menu: **Master SatuData → Unit Kerja**.
 
 ### 4.2 Akun unit
 
@@ -140,7 +140,9 @@ Jika daftar penanggung jawab kosong saat membuat penugasan, periksa akun unit te
 
 Kategori mengelompokkan indikator yang sejenis, misalnya Mahasiswa, Lulusan, Penelitian, SDM, dan Kerja Sama.
 
-Menu: **Master SIBLU → Kategori Indikator**.
+Menu: **Master SatuData → Indikator**, lalu tekan **Detail** pada indikator data yang dipilih.
+
+Indikator data dibuat sendiri dengan tombol **Tambah Indikator Data**, terpisah dari menu **Pengumpulan Data**. Contohnya **Indikator Data Kinerja Layanan Unit**, tempat kategori lama berada. Kode kategori hanya perlu unik di dalam satu indikator data. Saat menambah penugasan, pilih indikator data dulu; daftar indikator hanya menampilkan isi indikator data tersebut.
 
 ### 4.4 Formulir dan indikator
 
@@ -159,7 +161,9 @@ Definisi indikator akan disalin ke laporan saat laporan pertama kali dibuat. Kar
 
 ## 5. Cara membuat periode tahun
 
-Menu: **Master SIBLU → Periode Tahun**.
+Menu: **Master SatuData → Pengumpulan Data**, lalu tekan **Detail** pada data yang dipilih.
+
+Setiap data, misalnya **Data Maturity Rating** atau **Data LPM**, memiliki periode tahun sendiri. Satu data hanya boleh punya satu periode untuk tahun yang sama. Data lama berada di **Data Kinerja Layanan Unit**. Pola **Setiap tahun (1 kali)** membuat satu jadwal yang berakhir 31 Desember.
 
 Langkahnya:
 
@@ -255,7 +259,7 @@ Halaman penugasan menampilkan satu baris untuk satu unit. Tekan **Detail Indikat
 
 Setelah penugasan lengkap:
 
-1. kembali ke **Periode Tahun**;
+1. kembali ke **Pengumpulan Data**, lalu buka **Detail** data tersebut;
 2. tekan **Kelola Alur**;
 3. ubah jadwal yang akan mulai diisi menjadi **Dibuka**;
 4. tekan **Simpan Status**.
@@ -372,7 +376,7 @@ Admin dapat mengembalikan laporan Terverifikasi menjadi Perlu Revisi. Versi lama
 
 ## 12. Riwayat dan perlindungan data
 
-SIBLU menyimpan riwayat untuk kebutuhan pemeriksaan:
+SatuData menyimpan riwayat untuk kebutuhan pemeriksaan:
 
 - perubahan status periode dicatat pada riwayat periode;
 - pembuatan laporan dicatat;

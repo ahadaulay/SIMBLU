@@ -95,7 +95,8 @@ class ImportTable extends Component
             $index = $number - $this->firstRow;
             $values = [];
             foreach ($definition['fields'] as $field) {
-                if ($field['type'] === 'CALCULATED') {
+                // Spreadsheet cells cannot carry uploads, so file columns stay empty on import.
+                if (in_array($field['type'], ['CALCULATED', 'FILE'], true)) {
                     continue;
                 }
                 $column = $this->columns[$field['code']] ?? '';

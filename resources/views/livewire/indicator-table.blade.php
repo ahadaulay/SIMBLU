@@ -8,7 +8,7 @@
                 <h5 class="mb-1">{{ $selectedCategory ? 'Formulir '.$selectedCategory->name : 'Daftar Indikator' }}</h5>
 
                 @if($selectedCategory)
-                    <a class="small" href="{{ route('categories.index') }}">
+                    <a class="small" href="{{ $selectedCategory->group_id ? route('categories.show', $selectedCategory->group_id) : route('categories.index') }}">
                         <i class="ti ti-arrow-left"></i>
                         Kembali ke Kategori Indikator
                     </a>
@@ -18,7 +18,13 @@
         </div>
         <div class="building-toolbar">
             <label class="visually-hidden" for="indicator-search">Cari indikator</label>
-            <input id="indicator-search" class="form-control" wire:model.live.debounce.300ms="search" placeholder="Cari kode atau nama">
+            <input id="indicator-search" class="form-control" wire:model.live.debounce.300ms="search" placeholder="Cari kode, nama, atau kata kunci SatuData">
+            <select id="indicator-topic-filter" class="form-select w-auto" aria-label="Filter topik SatuData" wire:model.live="topicFilter">
+                <option value="">Semua topik SatuData</option>
+                @foreach(config('reporting.satudata_topics', []) as $value => $label)
+                    <option value="{{ $value }}">{{ $label }}</option>
+                @endforeach
+            </select>
             <label for="indicator-page">Tampilkan</label>
             <select id="indicator-page" class="form-select w-auto" wire:model.live="perPage">
                 <option>5</option>
@@ -45,7 +51,19 @@
                     @forelse($records as $record)
                         <tr wire:key="indicator-{{ $record->id }}">
                             <td>{{ $record->code }}</td>
-                            <td>{{ $record->name }}</td>
+                            <td>
+                                <div>{{ $record->name }}</div>
+                                @if($record->satudata_topic || $record->satudata_public)
+                                    <div class="d-flex flex-wrap gap-1 mt-1">
+                                        @if($record->satudata_topic)
+                                            <span class="badge bg-light text-dark border">{{ config('reporting.satudata_topics', [])[$record->satudata_topic] ?? $record->satudata_topic }}</span>
+                                        @endif
+                                        @if($record->satudata_public)
+                                            <span class="badge bg-success-subtle text-success">SatuData Publik</span>
+                                        @endif
+                                    </div>
+                                @endif
+                            </td>
                             <td>{{ $record->category->name }}</td>
                             <td>{{ config('reporting.aggregations')[$record->aggregation] }}</td>
                             <td>{{ $record->version }}</td>
@@ -112,7 +130,7 @@
                                 <select class="form-select" id="i-category_id" wire:model="form.category_id">
                                     <option value="">Pilih kategori</option>
                                     @foreach($categories as $category)
-                                        <option value="{{ $category->id }}">{{ $category->name }}</option>
+                                        <option value="{{ $category->id }}">{{ $category->name }}{{ $category->group ? ' — '.$category->group->name : '' }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -127,6 +145,19 @@
                             <div class="col-md-6 mb-3">
                                 <label class="form-label" for="i-description">Petunjuk pengisian</label>
                                 <input class="form-control" id="i-description" wire:model="form.description">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label" for="i-satudata_topic">Index Topik SatuData <small class="text-muted">(opsional)</small></label>
+                                <select class="form-select" id="i-satudata_topic" wire:model="form.satudata_topic">
+                                    <option value="">Belum dikelompokkan</option>
+                                    @foreach(config('reporting.satudata_topics', []) as $value => $label)
+                                        <option value="{{ $value }}">{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label" for="i-satudata_keywords">Kata kunci pencarian SatuData <small class="text-muted">(opsional)</small></label>
+                                <input class="form-control" id="i-satudata_keywords" wire:model="form.satudata_keywords" placeholder="Misal: mahasiswa, prestasi, akreditasi, BAN-PT">
                             </div>
                             <div class="col-md-6 mb-3">
                                 <label class="form-label" for="i-form_type">Bentuk formulir</label>
@@ -182,6 +213,8 @@
                             <label>
                                 <input type="checkbox" wire:model="form.active"> Aktif</label>
                                 <label>
+                                    <input type="checkbox" wire:model="form.satudata_public"> Tampilkan di SatuData Publik</label>
+                                <label>
                                     <input type="checkbox" wire:model="form.requires_attachment"> Wajib lampiran per indikator</label>
                                     <label>
                                         <input type="checkbox" wire:model="form.requires_explanation"> Wajib penjelasan</label>
@@ -224,6 +257,7 @@
                                                         <option value="CHOICE">Pilihan</option>
                                                         <option value="BOOLEAN">Ya / Tidak</option>
                                                         <option value="CALCULATED">Hasil perhitungan</option>
+                                                        <option value="FILE">File (PDF, Excel, Word)</option>
                                                     </select>
                                                 </div>
                                                 <div class="col-md-4 d-flex align-items-end">

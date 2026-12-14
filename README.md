@@ -1,4 +1,4 @@
-# SIBLU
+# SatuData
 
 Sistem pelaporan kinerja berbasis Laravel. Dokumen ini menjelaskan cara menjalankan aplikasi secara lokal dan cara men-deploy-nya dengan Docker.
 
@@ -22,7 +22,7 @@ php artisan test
 
 ## Deployment dengan Docker
 
-SIBLU dijalankan sebagai satu container aplikasi PHP 8.3 + Apache. Database memakai **MySQL bersama (shared)** yang berjalan terpisah dan diakses lewat Docker network eksternal `shared-net`. SIBLU tidak membangun container database sendiri. Hanya `storage` aplikasi yang disimpan pada named volume. phpMyAdmin tidak dipasang pada production.
+SatuData dijalankan sebagai satu container aplikasi PHP 8.3 + Apache. Database memakai **MySQL bersama (shared)** yang berjalan terpisah dan diakses lewat Docker network eksternal `shared-net`. SatuData tidak membangun container database sendiri. Hanya `storage` aplikasi yang disimpan pada named volume. phpMyAdmin tidak dipasang pada production.
 
 File yang dipakai:
 
@@ -46,7 +46,7 @@ Semua perintah dijalankan dari root proyek (folder yang memuat `compose.producti
 
 ### 1. Pastikan shared MySQL dan network siap
 
-SIBLU tidak menjalankan database. Sebelum deploy, pastikan MySQL bersama sudah berjalan dan tersambung ke network `shared-net`.
+SatuData tidak menjalankan database. Sebelum deploy, pastikan MySQL bersama sudah berjalan dan tersambung ke network `shared-net`.
 
 ```powershell
 # Buat network bersama jika belum ada
@@ -59,7 +59,7 @@ docker network connect shared-net <nama-container-mysql>
 docker network inspect shared-net
 ```
 
-Di dalam shared MySQL, buat database dan user khusus SIBLU dengan hak akses terbatas pada database tersebut. Nilai host, nama database, user, dan password ini dipakai pada `.env.production`.
+Di dalam shared MySQL, buat database dan user khusus SatuData dengan hak akses terbatas pada database tersebut. Nilai host, nama database, user, dan password ini dipakai pada `.env.production`.
 
 ### 2. Siapkan environment
 
@@ -79,7 +79,7 @@ Isi nilai berikut sebelum melanjutkan:
 
 - `APP_URL`: URL aplikasi. Uji lokal HTTP pakai `http://localhost:8800`; production pakai `https://domain-anda`.
 - `DB_HOST`: hostname container shared MySQL pada `shared-net` (mis. `shared-mysql`).
-- `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`: kredensial database SIBLU pada shared MySQL.
+- `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`: kredensial database SatuData pada shared MySQL.
 - `SESSION_SECURE_COOKIE`: `false` saat uji lokal HTTP, `true` di production HTTPS.
 
 Untuk membuat password acak yang kuat:
@@ -179,9 +179,9 @@ docker compose --env-file .env.production -f compose.production.yaml down
 
 Gunakan migrasi yang backward-compatible karena container versi lama masih dapat melayani request saat migrasi berjalan. `down --volumes` tidak menghapus data database karena database berada di luar project, tetapi tetap menghapus volume `app_storage`. Selalu backup database sebelum migrasi atau upgrade.
 
-### Build ulang SIBLU saja (database tidak tersentuh)
+### Build ulang SatuData saja (database tidak tersentuh)
 
-Karena database eksternal, SIBLU tidak pernah membangun atau memulai ulang container database. Setelah ada perubahan kode, cukup bangun ulang dan ganti container `app`.
+Karena database eksternal, SatuData tidak pernah membangun atau memulai ulang container database. Setelah ada perubahan kode, cukup bangun ulang dan ganti container `app`.
 
 ```powershell
 # Perubahan kode tanpa migration baru: build lalu ganti container app sekaligus
@@ -209,7 +209,7 @@ docker compose --env-file .env.production -f compose.production.yaml ps app
 
 ### Rotasi password database
 
-Password diubah pada shared MySQL, bukan lewat SIBLU. Masuk ke shared MySQL sesuai prosedur pengelola database tersebut, lalu ubah password user SIBLU:
+Password diubah pada shared MySQL, bukan lewat SatuData. Masuk ke shared MySQL sesuai prosedur pengelola database tersebut, lalu ubah password user SatuData:
 
 ```sql
 ALTER USER 'siblu_user'@'%' IDENTIFIED BY 'PASSWORD-BARU-YANG-KUAT';
@@ -236,7 +236,7 @@ Seeder contoh data pelaporan tersedia namun dinonaktifkan secara default di `Dat
 - `ReportingExampleSeeder.php`
 - `CompleteWorkbookSeeder.php`
 
-Kredensial akun awal diambil dari `.env` (`SIBLU_SEED_ADMIN_EMAIL`, `SIBLU_SEED_ADMIN_PASSWORD`, `SIBLU_SEED_UNIT_PASSWORD`). Isi nilai tersebut sebelum menjalankan seeder, dan ganti password setelah instalasi pertama.
+Kredensial akun awal diambil dari `.env` (`SATUDATA_SEED_ADMIN_EMAIL`, `SATUDATA_SEED_ADMIN_PASSWORD`, `SATUDATA_SEED_UNIT_PASSWORD`). Isi nilai tersebut sebelum menjalankan seeder, dan ganti password setelah instalasi pertama.
 
 ### Deploy cepat dengan migrasi dan seed
 

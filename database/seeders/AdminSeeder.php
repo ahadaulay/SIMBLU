@@ -15,7 +15,7 @@ class AdminSeeder extends Seeder
 
         if (blank($email) || blank($password)) {
             throw new LogicException(
-                'Isi SIBLU_SEED_ADMIN_EMAIL dan SIBLU_SEED_ADMIN_PASSWORD sebelum menjalankan seeder.',
+                'Isi SATUDATA_SEED_ADMIN_EMAIL dan SATUDATA_SEED_ADMIN_PASSWORD sebelum menjalankan seeder.',
             );
         }
 

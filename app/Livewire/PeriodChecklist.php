@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Models\IndicatorAssignment;
+use App\Models\ReportingPeriod;
+use App\Models\UnitReport;
+use App\Services\ReportWorkflow;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+
+class PeriodChecklist extends Component
+{
+    #[Locked]
+    public int $periodId;
+
+    public string $search = '';
+
+    public string $unitId = '';
+
+    public string $fillStatus = '';
+
+    public function mount(int $periodId): void
+    {
+        $this->periodId = ReportingPeriod::findOrFail($periodId)->id;
+    }
+
+    public function boot(): void
+    {
+        Gate::authorize('reporting-admin');
+    }
+
+    public function render(ReportWorkflow $workflow): View
+    {
+        $period = ReportingPeriod::findOrFail($this->periodId);
+        $assignments = IndicatorAssignment::with(['unit', 'indicator.category', 'responsible'])
+            ->where('period_id', $this->periodId)
+            ->get()
+            ->sortBy([
+                fn (IndicatorAssignment $assignment): string => mb_strtolower($assignment->unit->name),
+                fn (IndicatorAssignment $assignment): string => mb_strtolower($assignment->indicator->category?->name ?? ''),
+                fn (IndicatorAssignment $assignment): string => mb_strtolower($assignment->indicator->name),
+            ])
+            ->values();
+
+        $reportsByUnit = UnitReport::with(['entries.sourceEntry', 'attachments'])
+            ->where('period_id', $this->periodId)
+            ->get()
+            ->keyBy('unit_id');
+
+        $items = $assignments->map(function (IndicatorAssignment $assignment) use ($reportsByUnit, $workflow): array {
+            $report = $reportsByUnit->get($assignment->unit_id);
+            $entry = $report?->entries->firstWhere('indicator_id', $assignment->indicator_id);
+            $filled = $report !== null
+                && $entry !== null
+                && $workflow->isEntryComplete($report, $entry, true);
+
+            return [
+                'assignment_id' => $assignment->id,
+                'unit_id' => $assignment->unit_id,
+                'unit_name' => $assignment->unit->name,
+                'indicator_id' => $assignment->indicator_id,
+                'indicator_code' => $assignment->indicator->code,
+                'indicator_name' => $assignment->indicator->name,
+                'category_name' => $assignment->indicator->category?->name,
+                'responsible_name' => $assignment->responsible?->name ?? $entry?->responsible_name,
+                'required' => $assignment->required,
+                'report' => $report,
+                'entry' => $entry,
+                'filled' => $filled,
+                'no_activity' => $entry?->effectiveNoActivity() ?? false,
+            ];
+        });
+
+        $unitSummaries = $items->groupBy('unit_id')->map(function (Collection $unitItems) use ($reportsByUnit): array {
+            $first = $unitItems->first();
+            $report = $reportsByUnit->get($first['unit_id']);
+            $total = $unitItems->count();
+            $filled = $unitItems->where('filled', true)->count();
+            $completed = $report !== null
+                && $report->status !== 'REVISION'
+                && (
+                    in_array($report->status, ['SUBMITTED', 'VERIFIED'], true)
+                    || ($total > 0 && $filled === $total)
+                );
+
+            return [
+                'unit_id' => $first['unit_id'],
+                'unit_name' => $first['unit_name'],
+                'report' => $report,
+                'total' => $total,
+                'filled' => $filled,
+                'completed' => $completed,
+            ];
+        });
+
+        $search = mb_strtolower(trim($this->search));
+        $filtered = $items
+            ->when($this->unitId !== '', fn (Collection $rows): Collection => $rows->where('unit_id', (int) $this->unitId))
+            ->when($this->fillStatus === 'FILLED', fn (Collection $rows): Collection => $rows->where('filled', true))
+            ->when($this->fillStatus === 'UNFILLED', fn (Collection $rows): Collection => $rows->where('filled', false))
+            ->when($search !== '', fn (Collection $rows): Collection => $rows->filter(
+                fn (array $row): bool => str_contains(mb_strtolower($row['unit_name']), $search)
+                    || str_contains(mb_strtolower($row['indicator_code']), $search)
+                    || str_contains(mb_strtolower($row['indicator_name']), $search)
+                    || str_contains(mb_strtolower((string) $row['category_name']), $search)
+            ))
+            ->values();
+
+        $unitGroups = $filtered
+            ->groupBy('unit_id')
+            ->map(function (Collection $groupItems, int $unitId) use ($unitSummaries): array {
+                return $unitSummaries->get($unitId) + [
+                    'items' => $groupItems->values(),
+                ];
+            })
+            ->values();
+
+        return view('livewire.period-checklist', [
+            'period' => $period,
+            'totalIndicators' => $items->count(),
+            'filledIndicators' => $items->where('filled', true)->count(),
+            'totalUnits' => $unitSummaries->count(),
+            'completedUnits' => $unitSummaries->where('completed', true)->count(),
+            'units' => $unitSummaries->values(),
+            'unitGroups' => $unitGroups,
+        ]);
+    }
+}

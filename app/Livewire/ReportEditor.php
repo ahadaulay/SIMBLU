@@ -31,6 +31,8 @@ class ReportEditor extends Component
 
     public array $uploads = [];
 
+    public array $fieldUploads = [];
+
     public string $note = '';
 
     public ?int $noteEntryId = null;
@@ -359,6 +361,76 @@ class ReportEditor extends Component
         }
         unset($this->uploads[$entryId]);
         session()->flash('success', 'Lampiran tersimpan. Isian yang belum disimpan tetap tersedia.');
+    }
+
+    public function updatedFieldUploads(mixed $value, string $key): void
+    {
+        $parts = explode('.', $key);
+
+        if (count($parts) === 3 && is_numeric($parts[0])) {
+            $this->uploadField((int) $parts[0], $parts[1], $parts[2], app(ReportWorkflow::class));
+        }
+    }
+
+    public function uploadField(int $entryId, string $rowKey, string $fieldCode, ReportWorkflow $workflow): void
+    {
+        $property = 'fieldUploads.'.$entryId.'.'.$rowKey.'.'.$fieldCode;
+        $types = implode(',', config('reporting.field_file_types'));
+        $maxKb = config('reporting.attachment_max_kb');
+        $this->validate(
+            [$property => ['required', 'file', 'mimes:'.$types, 'extensions:'.$types, 'max:'.$maxKb]],
+            [
+                $property.'.mimes' => 'File harus berupa PDF, Excel, atau Word (DOCX).',
+                $property.'.extensions' => 'File harus memakai ekstensi PDF, XLS, XLSX, atau DOCX.',
+                $property.'.max' => 'Ukuran file maksimal '.($maxKb / 1024).' MB.',
+                $property.'.required' => 'Pilih file sebelum mengunggah.',
+            ],
+            [$property => 'file'],
+        );
+        abort_if($this->sections[$entryId]['use_previous'] ?? false, 403);
+        $rowIndex = collect($this->sections[$entryId]['rows'] ?? [])->search(fn ($row) => ($row['key'] ?? null) === $rowKey);
+        abort_if($rowIndex === false, 404);
+
+        $file = data_get($this->fieldUploads, $entryId.'.'.$rowKey.'.'.$fieldCode);
+        $path = null;
+        $name = Str::limit(basename($file->getClientOriginalName()), 240, '');
+
+        try {
+            DB::transaction(function () use ($entryId, $rowKey, $fieldCode, $file, $name, $workflow, &$path): void {
+                $report = $workflow->locked($this->reportId, $this->version);
+                $workflow->assertEditable($report);
+                $entry = $report->entries()->findOrFail($entryId);
+                $isFileField = collect($entry->definition['fields'])
+                    ->contains(fn ($field) => $field['code'] === $fieldCode && $field['type'] === 'FILE');
+                abort_unless($isFileField, 404);
+                $path = $file->store('reporting/'.$report->id, 'local');
+                if (! $path) {
+                    throw new RuntimeException('File gagal disimpan.');
+                }
+                $report->attachments()->create([
+                    'entry_id' => $entryId,
+                    'row_key' => $rowKey,
+                    'field_code' => $fieldCode,
+                    'uploaded_by' => auth()->id(),
+                    'name' => $name,
+                    'path' => $path,
+                    'mime_type' => $file->getMimeType(),
+                    'size' => $file->getSize(),
+                ]);
+                $report->increment('version');
+                $workflow->history($report, $report->status, 'File kolom indikator ditambahkan.');
+                $this->version = $report->version;
+            });
+        } catch (Throwable $exception) {
+            if ($path) {
+                Storage::disk('local')->delete($path);
+            }
+            throw $exception;
+        }
+
+        $this->sections[$entryId]['rows'][$rowIndex]['values'][$fieldCode] = $name;
+        unset($this->fieldUploads[$entryId][$rowKey][$fieldCode]);
+        session()->flash('success', 'File tersimpan. Simpan draf agar isian ikut tersimpan.');
     }
 
     public function deleteAttachment(int $attachmentId, ReportWorkflow $workflow): void

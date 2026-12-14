@@ -42,7 +42,7 @@ class SpreadsheetExport
         $isTemporary = $result['missing'] || $result['incompatible'];
 
         $summary = [
-            ['Laporan Kinerja SIBLU'],
+            ['Laporan Kinerja SatuData'],
             ['Periode', implode(', ', $result['periods'])],
             ['Dibuat', $result['generated_at']],
             [

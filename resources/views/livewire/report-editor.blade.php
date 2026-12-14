@@ -51,7 +51,7 @@
             @if($report->period->status === 'OPEN')
                 Periode masih dibuka.
             @else
-                Hubungi admin SIBLU jika laporan masih perlu diisi.
+                Hubungi admin SatuData jika laporan masih perlu diisi.
             @endif
         </div>
     @endif
@@ -73,7 +73,7 @@
         @php($definition = $entry->definition)
         @php($detailField = app(\App\Services\IndicatorCalculator::class)->detailField($definition))
         @php($entryEditable = $editable)
-        <section class="card p-3 report-entry" wire:key="entry-{{ $entry->id }}">
+        <section id="entry-{{ $entry->id }}" class="card p-3 report-entry" wire:key="entry-{{ $entry->id }}">
             <h5 class="report-entry-title d-flex justify-content-between align-items-baseline gap-3">
                 <span>{{ $loop->iteration }}. {{ $definition['name'] }}</span>
                 <small class="text-muted text-nowrap">{{ $entry->required ? 'Wajib' : 'Opsional' }} · v{{ $definition['version'] }}</small>
@@ -104,7 +104,11 @@
                         <table class="table table-bordered align-middle">
                             <thead>
                                 <tr>
-                                    <th>Butir / uraian</th>
+                                    @if($definition['form_type'] === 'DYNAMIC')
+                                        <th style="width:56px">No.</th>
+                                    @else
+                                        <th>Butir / uraian</th>
+                                    @endif
                                     @foreach($definition['fields'] as $field)
                                         <th>{{ $field['label'] }} {{ $field['required'] ? '*' : '' }}<small class="d-block">{{ $field['unit'] }}</small>
                                         </th>
@@ -120,16 +124,11 @@
                             <tbody>
                                 @foreach($sections[$entry->id]['rows'] as $index=>$row)
                                     <tr wire:key="row-{{ $entry->id }}-{{ $row['key'] }}">
-                                        <td style="min-width:180px">
-                                            @if($definition['form_type'] === 'DYNAMIC')
-                                                @php($labelPath = 'sections.'.$entry->id.'.rows.'.$index.'.label')
-                                                <label class="visually-hidden" for="row-{{ $entry->id }}-{{ $index }}">Uraian baris</label>
-                                                <input id="row-{{ $entry->id }}-{{ $index }}" class="form-control @error($labelPath) is-invalid @enderror" wire:model="{{ $labelPath }}" @disabled(!$entryEditable)>
-                                                @error($labelPath)<div class="invalid-feedback">{{ $message }}</div>@enderror
-                                            @else
-                                                {{ $row['label'] }}
-                                            @endif
-                                        </td>
+                                        @if($definition['form_type'] === 'DYNAMIC')
+                                            <td class="text-center text-muted">{{ $index + 1 }}</td>
+                                        @else
+                                            <td style="min-width:180px">{{ $row['label'] }}</td>
+                                        @endif
                                         @foreach($definition['fields'] as $field)
                                             @php($path = 'sections.'.$entry->id.'.rows.'.$index.'.values.'.$field['code'])
                                             @php($inputId = 'value-'.$entry->id.'-'.$index.'-'.$field['code'])
@@ -151,6 +150,24 @@
                                                         <option value="1">Ya</option>
                                                         <option value="0">Tidak</option>
                                                     </select>
+                                                @elseif($field['type'] === 'FILE')
+                                                    @php($fieldFile = $report->attachments->where('entry_id', $entry->id)->where('row_key', $row['key'])->where('field_code', $field['code'])->sortByDesc('id')->first())
+                                                    @if($fieldFile && filled($row['values'][$field['code']] ?? null))
+                                                        <a class="d-block mb-1 text-break" href="{{ route('reports.attachment', $fieldFile) }}">
+                                                            <i class="ti ti-file"></i> {{ $fieldFile->name }}
+                                                        </a>
+                                                    @elseif(!$entryEditable)
+                                                        <span class="text-muted">—</span>
+                                                    @endif
+                                                    @if($entryEditable)
+                                                        @php($uploadPath = 'fieldUploads.'.$entry->id.'.'.$row['key'].'.'.$field['code'])
+                                                        <input id="{{ $inputId }}" class="form-control form-control-sm @error($uploadPath) is-invalid @enderror @error($path) is-invalid @enderror" type="file" accept=".pdf,.xls,.xlsx,.docx" wire:model="{{ $uploadPath }}">
+                                                        <small class="text-muted d-block">PDF, Excel, atau Word</small>
+                                                        <div wire:loading wire:target="{{ $uploadPath }}" class="text-muted small" role="status">Mengunggah...</div>
+                                                        @error($uploadPath)
+                                                            <div class="text-danger small">{{ $message }}</div>
+                                                        @enderror
+                                                    @endif
                                                 @else
                                                     <input id="{{ $inputId }}" class="form-control @error($path) is-invalid @enderror" type="{{ $field['type'] === 'NUMBER' ? 'number' : ($field['type'] === 'DATE' ? 'date' : 'text') }}" step="any" wire:model="{{ $path }}" @disabled(!$entryEditable)>
                                                 @endif
@@ -205,7 +222,7 @@
                 </fieldset>
                 <div class="mt-3">
                     <h6>Lampiran {{ $definition['requires_attachment'] ? '(wajib)' : '(opsional)' }}</h6>
-                    @foreach($report->attachments->where('entry_id',$entry->id) as $attachment)
+                    @foreach($report->attachments->where('entry_id',$entry->id)->whereNull('field_code') as $attachment)
                         <div class="d-flex align-items-center gap-2 mb-2" wire:key="attachment-{{ $attachment->id }}">
                             <a class="text-break" href="{{ route('reports.attachment', $attachment) }}">{{ $attachment->name }}</a>
                             @if($editable)

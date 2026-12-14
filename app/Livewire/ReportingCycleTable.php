@@ -2,9 +2,11 @@
 
 namespace App\Livewire;
 
+use App\Models\DataCollection;
 use App\Models\ReportingCycle;
 use App\Models\ReportingPeriod;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -20,9 +22,14 @@ class ReportingCycleTable extends Component
 
     protected string $paginationTheme = 'bootstrap';
 
+    #[Locked]
+    public int $collectionId;
+
     public string $search = '';
 
     public int $perPage = 10;
+
+    public bool $showCreateForm = false;
 
     public array $form = [
         'year' => 2026,
@@ -34,8 +41,9 @@ class ReportingCycleTable extends Component
 
     public array $segmentStatuses = [];
 
-    public function mount(): void
+    public function mount(int $collectionId): void
     {
+        $this->collectionId = DataCollection::findOrFail($collectionId)->id;
         $this->form['year'] = (int) now()->year;
     }
 
@@ -58,14 +66,21 @@ class ReportingCycleTable extends Component
         $this->resetPage();
     }
 
-    public function openCreateModal(): void
+    public function openCreateForm(): void
     {
         $this->form = [
             'year' => (int) now()->year,
             'frequency' => 'QUARTERLY',
         ];
+        $this->detailCycleId = null;
+        $this->showCreateForm = true;
         $this->resetValidation();
-        $this->dispatch('open-cycle-modal');
+    }
+
+    public function closeCreateForm(): void
+    {
+        $this->showCreateForm = false;
+        $this->resetValidation();
     }
 
     public function save(): void
@@ -77,16 +92,19 @@ class ReportingCycleTable extends Component
                 'required',
                 'integer',
                 'between:2000,2100',
-                Rule::unique('reporting_cycles', 'year'),
+                Rule::unique('reporting_cycles', 'year')->where('collection_id', $this->collectionId),
             ],
             'form.frequency' => [
                 'required',
-                Rule::in(['MONTHLY', 'QUARTERLY', 'SEMESTERLY']),
+                Rule::in(['MONTHLY', 'QUARTERLY', 'SEMESTERLY', 'YEARLY']),
             ],
+        ], [
+            'form.year.unique' => 'Periode tahun ini sudah ada pada data tersebut.',
         ])['form'];
 
         DB::transaction(function () use ($data): void {
             $cycle = ReportingCycle::create([
+                'collection_id' => $this->collectionId,
                 'year' => $data['year'],
                 'frequency' => $data['frequency'],
                 'created_by' => auth()->id(),
@@ -100,28 +118,35 @@ class ReportingCycleTable extends Component
             }
         });
 
-        session()->flash('success', 'Periode tahun dan seluruh jadwal pengisiannya berhasil dibuat.');
-        $this->dispatch('close-cycle-modal');
+        $this->showCreateForm = false;
+        session()->flash('cycle-success', 'Periode tahun dan seluruh jadwal pengisiannya berhasil dibuat.');
     }
 
     public function openDetail(int $cycleId): void
     {
-        $cycle = ReportingCycle::with('periods')->findOrFail($cycleId);
+        $cycle = $this->cycles()->with('periods')->findOrFail($cycleId);
 
         $this->detailCycleId = $cycle->id;
+        $this->showCreateForm = false;
         $this->segmentStatuses = $cycle->periods
             ->mapWithKeys(fn (ReportingPeriod $period) => [
                 $period->id => $period->status,
             ])
             ->all();
         $this->resetValidation();
-        $this->dispatch('open-cycle-detail-modal');
+    }
+
+    public function closeDetail(): void
+    {
+        $this->detailCycleId = null;
+        $this->segmentStatuses = [];
+        $this->resetValidation();
     }
 
     public function saveStatuses(): void
     {
         Gate::authorize('reporting-admin');
-        $cycle = ReportingCycle::with('periods')->findOrFail($this->detailCycleId);
+        $cycle = $this->cycles()->with('periods')->findOrFail($this->detailCycleId);
         $rules = [];
 
         foreach ($cycle->periods as $period) {
@@ -160,13 +185,12 @@ class ReportingCycleTable extends Component
             }
         });
 
-        session()->flash('success', 'Status jadwal pengisian berhasil diperbarui.');
-        $this->dispatch('close-cycle-detail-modal');
+        session()->flash('cycle-success', 'Status jadwal pengisian berhasil diperbarui.');
     }
 
     public function render(): View
     {
-        $cycles = ReportingCycle::query()
+        $cycles = $this->cycles()
             ->with(['periods' => fn ($query) => $query->orderBy('quarter')])
             ->withCount('periods')
             ->withCount([
@@ -180,7 +204,8 @@ class ReportingCycleTable extends Component
             ->paginate(in_array($this->perPage, [5, 10, 25], true) ? $this->perPage : 10);
 
         $detailCycle = $this->detailCycleId
-            ? ReportingCycle::with(['periods' => fn ($query) => $query->orderBy('quarter')])
+            ? $this->cycles()
+                ->with(['periods' => fn ($query) => $query->orderBy('quarter')])
                 ->find($this->detailCycleId)
             : null;
 
@@ -190,16 +215,23 @@ class ReportingCycleTable extends Component
         ]);
     }
 
+    private function cycles(): Builder
+    {
+        return ReportingCycle::query()->where('collection_id', $this->collectionId);
+    }
+
     private function segments(int $year, string $frequency): array
     {
         $count = match ($frequency) {
             'MONTHLY' => 12,
             'SEMESTERLY' => 2,
+            'YEARLY' => 1,
             default => 4,
         };
         $monthStep = match ($frequency) {
             'MONTHLY' => 1,
             'SEMESTERLY' => 6,
+            'YEARLY' => 12,
             default => 3,
         };
         $segments = [];

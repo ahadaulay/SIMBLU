@@ -93,7 +93,7 @@
             <input id="import-label" class="form-control" wire:model="labelColumn">
         </div>
         @foreach($definition['fields'] ?? [] as $field)
-            @if($field['type'] !== 'CALCULATED')
+            @if(! in_array($field['type'], ['CALCULATED', 'FILE'], true))
                 <div class="col-md-4">
                     <label for="import-column-{{ $field['code'] }}">Kolom Excel untuk {{ $field['label'] }}</label>
                     <input id="import-column-{{ $field['code'] }}" class="form-control" placeholder="Contoh: C" wire:model="columns.{{ $field['code'] }}">

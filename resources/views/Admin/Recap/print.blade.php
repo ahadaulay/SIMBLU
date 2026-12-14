@@ -2,12 +2,12 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<title>Laporan Kinerja SIBLU</title>
+<title>Laporan Kinerja SatuData</title>
 <style>body{font-family:Arial,sans-serif;font-size:11px;color:#17202a}table{border-collapse:collapse;width:100%;margin-bottom:20px}th,td{border:1px solid #bbb;padding:7px;text-align:left}thead{display:table-header-group}tr{break-inside:avoid}h1{font-size:20px}@page{size:A4 landscape;margin:15mm}@media print{button{display:none}}</style>
 </head>
 <body>
 <button onclick="window.print()">Cetak / pilih Simpan sebagai PDF</button>
-<h1>Laporan Kinerja SIBLU</h1>
+<h1>Laporan Kinerja SatuData</h1>
 <p>Periode: {{ implode(', ',$result['periods']) }}</p>
 <p>Dibuat {{ $result['generated_at'] }} · Sumber: laporan terverifikasi · {{ $result['missing'] || $result['incompatible'] ? 'Sementara, cakupan belum lengkap / versi berbeda' : 'Seluruh penugasan pilihan terverifikasi' }}</p>
 @if($result['incompatible'])<p>Versi berbeda dan dikeluarkan dari rekap: {{ implode('; ',$result['incompatible']) }}.</p>@endif

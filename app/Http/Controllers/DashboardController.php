@@ -15,6 +15,6 @@ class DashboardController extends Controller
 
         return redirect()
             ->route('profile.show')
-            ->with('warning', 'Akun Anda belum memiliki role SIBLU. Hubungi administrator.');
+            ->with('warning', 'Akun Anda belum memiliki role SatuData. Hubungi administrator.');
     }
 }

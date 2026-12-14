@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ReportAttachment extends Model
 {
-    protected $fillable = ['report_id', 'entry_id', 'uploaded_by', 'name', 'path', 'mime_type', 'size'];
+    protected $fillable = ['report_id', 'entry_id', 'row_key', 'field_code', 'uploaded_by', 'name', 'path', 'mime_type', 'size'];
 
     protected function casts(): array
     {

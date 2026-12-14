@@ -15,7 +15,7 @@ class UnitAccountSeeder extends Seeder
 
         if (blank($password)) {
             throw new LogicException(
-                'Isi SIBLU_SEED_UNIT_PASSWORD sebelum menjalankan seeder.',
+                'Isi SATUDATA_SEED_UNIT_PASSWORD sebelum menjalankan seeder.',
             );
         }
 

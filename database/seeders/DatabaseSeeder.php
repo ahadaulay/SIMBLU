@@ -13,6 +13,8 @@ class DatabaseSeeder extends Seeder
             UnitSeeder::class,
             UnitAccountSeeder::class,
             Reporting2026Seeder::class,
+            Iapt2026Seeder::class,
+            // Migrasi2026Seeder::class,
             // Reporting2025DummySeeder::class,
             // CompleteWorkbookSeeder::class,
         ]);

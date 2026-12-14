@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\DataCollection;
 use App\Models\Indicator;
 use App\Models\IndicatorAssignment;
 use App\Models\ReportingCycle;
@@ -109,8 +110,12 @@ class Reporting2025DummySeeder extends Seeder
 
     private function seedPeriods(User $admin): array
     {
+        $collection = DataCollection::firstOrCreate(
+            ['name' => DataCollection::DEFAULT_NAME],
+            ['created_by' => $admin->id],
+        );
         $cycle = ReportingCycle::updateOrCreate(
-            ['year' => 2025],
+            ['collection_id' => $collection->id, 'year' => 2025],
             ['frequency' => 'QUARTERLY', 'created_by' => $admin->id],
         );
         $deadlines = [
@@ -123,9 +128,9 @@ class Reporting2025DummySeeder extends Seeder
 
         foreach ($deadlines as $quarter => $deadline) {
             $period = ReportingPeriod::firstOrCreate(
-                ['year' => 2025, 'quarter' => $quarter],
+                ['cycle_id' => $cycle->id, 'quarter' => $quarter],
                 [
-                    'cycle_id' => $cycle->id,
+                    'year' => 2025,
                     'deadline' => $deadline,
                     'status' => 'CLOSED',
                 ],

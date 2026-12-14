@@ -131,6 +131,7 @@
                     <form wire:submit="save">
                         @if(! $detailMode)
                             <div class="row">
+                                @if(! $selectedPeriod)
                                 <div class="col-md-6 mb-3">
                                     <label class="form-label" for="assignment-period">Periode</label>
                                     <input
@@ -146,7 +147,8 @@
                                         @foreach($periods as $period)<option value="{{ $period->id }}">{{ $period->label }}</option>@endforeach
                                     </select>
                                 </div>
-                                <div class="col-md-6 mb-3">
+                                @endif
+                                <div class="{{ $selectedPeriod ? 'col-12' : 'col-md-6' }} mb-3">
                                     <label class="form-label" for="assignment-unit">Unit</label>
                                     <input
                                         class="form-control select-search-input mb-2"
@@ -164,6 +166,17 @@
                             </div>
                         @endif
 
+                        <div class="mb-3">
+                            <label class="form-label" for="assignment-indicator-data">Indikator data</label>
+                            <select id="assignment-indicator-data" class="form-select" wire:model.live="indicatorGroupId">
+                                <option value="">Pilih indikator data</option>
+                                @foreach($indicatorGroups as $group)
+                                    <option value="{{ $group->id }}">{{ $group->name }}</option>
+                                @endforeach
+                            </select>
+                            @error('indicatorGroupId')<div class="text-danger small">{{ $message }}</div>@enderror
+                        </div>
+
                         <div class="row">
                             <div class="col-md-6 mb-3">
                                 <label class="form-label" for="assignment-indicator">Indikator</label>
@@ -174,11 +187,19 @@
                                     aria-label="Cari pilihan indikator"
                                     data-select-search="assignment-indicator"
                                     autocomplete="off"
+                                    @disabled($indicatorGroupId === '')
                                 >
-                                <select id="assignment-indicator" class="form-select" wire:model="form.indicator_id">
-                                    <option value="">Pilih indikator</option>
-                                    @foreach($indicators as $indicator)<option value="{{ $indicator->id }}">{{ $indicator->code }} · {{ $indicator->name }}</option>@endforeach
+                                <select id="assignment-indicator" class="form-select" wire:model="form.indicator_id" wire:key="assignment-indicator-{{ $indicatorGroupId }}" @disabled($indicatorGroupId === '')>
+                                    <option value="">{{ $indicatorGroupId === '' ? 'Pilih indikator data dulu' : 'Pilih indikator' }}</option>
+                                    @foreach($indicators->groupBy(fn ($indicator) => $indicator->category?->name ?? 'Tanpa kategori') as $categoryName => $categoryIndicators)
+                                        <optgroup label="{{ $categoryName }}">
+                                            @foreach($categoryIndicators as $indicator)<option value="{{ $indicator->id }}">{{ $indicator->code }} · {{ $indicator->name }}</option>@endforeach
+                                        </optgroup>
+                                    @endforeach
                                 </select>
+                                @if($indicatorGroupId !== '' && $indicators->isEmpty())
+                                    <small class="text-muted">Belum ada indikator aktif di indikator data ini.</small>
+                                @endif
                             </div>
                             <div class="col-md-6 mb-3">
                                 <label class="form-label" for="assignment-responsible">Penanggung jawab</label>

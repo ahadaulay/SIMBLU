@@ -1,5 +1,5 @@
 @extends('Layout.Dashboard.master')
-@section('title', 'Dashboard SIBLU')
+@section('title', 'Dashboard SatuData')
 
 @section('content')
     <livewire:reporting-dashboard />

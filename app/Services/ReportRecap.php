@@ -38,12 +38,17 @@ class ReportRecap
                         $period->cycle,
                         fn ($periodQuery) => $periodQuery->whereHas(
                             'cycle',
-                            fn ($cycleQuery) => $cycleQuery->where('frequency', $period->cycle->frequency)
+                            fn ($cycleQuery) => $cycleQuery
+                                ->where('frequency', $period->cycle->frequency)
+                                // Compare only with last year of the same data collection.
+                                ->where(fn ($owner) => $period->cycle->collection_id
+                                    ? $owner->where('collection_id', $period->cycle->collection_id)
+                                    : $owner->whereNull('collection_id'))
                         )
                     ));
             }
         })->with('cycle')->get();
-        $previousReports = UnitReport::with(['period.cycle', 'entries.sourceEntry'])->whereIn('period_id', $previousPeriods->pluck('id'))->where('status', 'VERIFIED')->when($unitIds, fn ($q) => $q->whereIn('unit_id', $unitIds))->get()->keyBy(fn ($report) => $report->unit_id.':'.sprintf('%04d-%d', $report->period->year, $report->period->quarter));
+        $previousReports = UnitReport::with(['period.cycle', 'entries.sourceEntry'])->whereIn('period_id', $previousPeriods->pluck('id'))->where('status', 'VERIFIED')->when($unitIds, fn ($q) => $q->whereIn('unit_id', $unitIds))->get()->keyBy(fn ($report) => $report->unit_id.':'.$report->period->cycle?->collection_id.':'.sprintf('%04d-%d', $report->period->year, $report->period->quarter));
         $buckets = [];
         $incompatible = [];
         foreach ($reports as $report) {
@@ -90,7 +95,7 @@ class ReportRecap
                 $bucket = $buckets[$key] ?? ['unit' => $metric?->combine_units ? 'Gabungan unit terpilih' : $report->unit->name, 'indicator' => $definition['name'], 'code' => $definition['code'], 'category' => $definition['category'], 'version' => $definition['version'], 'group' => $group, 'definition' => $definition, 'periodRows' => [], 'previousRows' => [], 'previousComplete' => true, 'previousEmpty' => true, 'sources' => [], 'empty' => true];
                 $periodKey = sprintf('%04d-%d', $report->period->year, $report->period->quarter);
                 $previousKey = sprintf('%04d-%d', $report->period->year - 1, $report->period->quarter);
-                $previousEntry = $previousReports->get($report->unit_id.':'.$previousKey)?->entries->firstWhere('indicator_id', $entry->indicator_id);
+                $previousEntry = $previousReports->get($report->unit_id.':'.$report->period->cycle?->collection_id.':'.$previousKey)?->entries->firstWhere('indicator_id', $entry->indicator_id);
                 if ($previousEntry && $previousEntry->definition['version'] === $definition['version']) {
                     $previousSourceRows = $previousEntry->effectiveRows();
                     $previousNoActivity = $previousEntry->effectiveNoActivity();

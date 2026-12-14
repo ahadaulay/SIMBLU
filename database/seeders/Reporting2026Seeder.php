@@ -309,6 +309,8 @@ class Reporting2026Seeder extends Seeder
         string $sheet,
         array $definition,
     ): Indicator {
+        [$topic, $keywords, $public] = self::satuDataIndexFor($definition['code'], $definition['name']);
+
         return Indicator::updateOrCreate(
             ['code' => $definition['code']],
             [
@@ -319,6 +321,9 @@ class Reporting2026Seeder extends Seeder
                     $sheet,
                     $definition['source_rows'],
                 ),
+                'satudata_topic' => $topic,
+                'satudata_keywords' => $keywords,
+                'satudata_public' => $public,
                 'form_type' => $definition['form_type'],
                 'aggregation' => $definition['aggregation'],
                 'direction' => 'NEUTRAL',
@@ -334,5 +339,74 @@ class Reporting2026Seeder extends Seeder
                 'created_by' => $admin->id,
             ],
         );
+    }
+
+    /**
+     * @return array{0: string, 1: string, 2: bool}
+     */
+    public static function satuDataIndexFor(string $code, string $name): array
+    {
+        $upperCode = strtoupper($code);
+        $lowerName = strtolower($name);
+
+        if (str_starts_with($upperCode, 'KL26-BAG-UMUM-')) {
+            return [
+                'SARPRAS',
+                self::keywordsFromName($name, ['sarpras', 'fasilitas', 'aset', 'bagian umum']),
+                str_contains($lowerName, 'gedung') || str_contains($lowerName, 'laboratorium'),
+            ];
+        }
+
+        if (str_starts_with($upperCode, 'KL26-SDM-')) {
+            return [
+                'SDM',
+                self::keywordsFromName($name, ['SDM', 'dosen', 'tendik', 'kepegawaian']),
+                true,
+            ];
+        }
+
+        if (str_starts_with($upperCode, 'KL26-HUMAS-') || str_starts_with($upperCode, 'KL26-LPPM-')) {
+            return [
+                'PENELITIAN',
+                self::keywordsFromName($name, ['penelitian', 'pengabdian', 'kerja sama', 'MoU', 'publikasi']),
+                true,
+            ];
+        }
+
+        if (str_starts_with($upperCode, 'KL26-LPM-') || str_starts_with($upperCode, 'KL26-SPI-')) {
+            $isLpm = str_starts_with($upperCode, 'KL26-LPM-');
+
+            return [
+                'MUTU',
+                self::keywordsFromName($name, $isLpm ? ['mutu', 'akreditasi', 'LPM', 'BAN-PT', 'LAM'] : ['SPI', 'pengawasan', 'audit', 'internal']),
+                $isLpm,
+            ];
+        }
+
+        if (str_starts_with($upperCode, 'KL26-UPT-')) {
+            return [
+                'LAYANAN_UPT',
+                self::keywordsFromName($name, ['UPT', 'layanan', 'penunjang']),
+                true,
+            ];
+        }
+
+        return [
+            'AKADEMIK',
+            self::keywordsFromName($name, ['akademik', 'mahasiswa', 'prestasi', 'prodi', 'fakultas']),
+            true,
+        ];
+    }
+
+    private static function keywordsFromName(string $name, array $base): string
+    {
+        $stopWords = ['realisasi', 'data', 'jumlah', 'tahun', '2026', 'dan', 'di', 'yang', 'per', 'pada', 'untuk'];
+        $words = preg_split('/[^a-zA-Z0-9]+/u', strtolower($name)) ?: [];
+        $extracted = array_values(array_filter(
+            $words,
+            static fn (string $word): bool => mb_strlen($word) >= 3 && ! in_array($word, $stopWords, true),
+        ));
+
+        return implode(', ', array_slice(array_values(array_unique(array_merge($base, $extracted))), 0, 10));
     }
 }

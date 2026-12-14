@@ -1,0 +1,396 @@
+{
+    "year": 2026,
+    "frequency": "YEARLY",
+    "source_filename": "matrixiapt.xlsx",
+    "source_sha256": "40f3d06415ddcc44507c5869d5116b1fb1630a6731dffe906fd912e1ccada1ad",
+    "indicator_count": 39,
+    "categories": [
+        {
+            "code": "IAPT-K1",
+            "name": "Budaya Mutu",
+            "indicators": [
+                {
+                    "no": 1,
+                    "code": "IAPT26-01",
+                    "name": "Sistem Penjaminan Mutu Internal (SPMI)",
+                    "description": "Sasaran: Masukan. Aspek Penilaian: SPMI mencakup 4 aspek: Standar PT melampaui SN Dikti, Tatakelola SOP konsisten min 3 thn, Sistem evaluasi mapan, dan peningkatan mutu berkelanjutan. Standar Unggul: 4 Aspek SPMI terbukti efektif & konsisten min 3 tahun. Status: SYARAT PERLU. Tipe Data: Kualitatif.",
+                    "satudata_topic": "MUTU",
+                    "satudata_keywords": "IAPT, BAN-PT, budaya mutu, penjaminan, mutu, internal, spmi, budaya, masukan",
+                    "satudata_public": true
+                },
+                {
+                    "no": 2,
+                    "code": "IAPT26-02",
+                    "name": "Implementasi SPMI melalui Siklus PPEPP",
+                    "description": "Sasaran: Proses. Aspek Penilaian: Melaksanakan siklus PPEPP standar PT pada bidang akademik dan non-akademik min 3 tahun secara konsisten, berkelanjutan dan terbukti efektif. Standar Unggul: Siklus PPEPP konsisten min 3 tahun akademik & non-akademik. Status: SYARAT PERLU. Tipe Data: Kualitatif.",
+                    "satudata_topic": "MUTU",
+                    "satudata_keywords": "IAPT, BAN-PT, budaya mutu, implementasi, spmi, melalui, siklus, ppepp, budaya, mutu",
+                    "satudata_public": true
+                },
+                {
+                    "no": 3,
+                    "code": "IAPT26-03",
+                    "name": "Laporan Implementasi SPMI & PD-Dikti",
+                    "description": "Sasaran: Luaran. Aspek Penilaian: Memiliki laporan semesteran/tahunan implementasi SPMI digital/cetak min 3 thn terakhir & keberfungsian pengelolaan data PD-Dikti valid. Standar Unggul: Laporan berkala min 3 tahun & integrasi PD-Dikti valid. Tipe Data: Kualitatif.",
+                    "satudata_topic": "MUTU",
+                    "satudata_keywords": "IAPT, BAN-PT, budaya mutu, laporan, implementasi, spmi, dikti, budaya, mutu, luaran",
+                    "satudata_public": true
+                },
+                {
+                    "no": 4,
+                    "code": "IAPT26-04",
+                    "name": "Persentase PS Terakreditasi Unggul/A",
+                    "description": "Sasaran: Dampak. Aspek Penilaian: Pengakuan eksternal akreditasi prodi: Persentase prodi terakreditasi Unggul dan/atau peringkat A minimal 25%. Standar Unggul: Persentase Prodi Unggul / A minimal 25%. Status: SYARAT PERLU. Tipe Data: Kuantitatif.",
+                    "satudata_topic": "MUTU",
+                    "satudata_keywords": "IAPT, BAN-PT, budaya mutu, persentase, terakreditasi, unggul, budaya, mutu, dampak",
+                    "satudata_public": true
+                }
+            ]
+        },
+        {
+            "code": "IAPT-K2",
+            "name": "Relevansi Pendidikan",
+            "indicators": [
+                {
+                    "no": 5,
+                    "code": "IAPT26-05",
+                    "name": "Kebijakan & Pedoman Kurikulum OBE",
+                    "description": "Sasaran: Masukan. Aspek Penilaian: Memiliki kebijakan kurikulum OBE mencakup 7 aspek: stakeholder, masa depan, DUDIK, wirausaha, anti korupsi, MBKM luar prodi, RPL & micro-credentials. Standar Unggul: Menjalankan formal 7 aspek OBE dievaluasi menyeluruh. Tipe Data: Kualitatif.",
+                    "satudata_topic": "AKADEMIK",
+                    "satudata_keywords": "IAPT, BAN-PT, relevansi pendidikan, kebijakan, pedoman, kurikulum, obe, relevansi, pendidikan, masukan",
+                    "satudata_public": true
+                },
+                {
+                    "no": 6,
+                    "code": "IAPT26-06",
+                    "name": "Renstra SDM Dosen & Tendik, Rasio Mhs/Dosen",
+                    "description": "Sasaran: Masukan. Aspek Penilaian: Renstra SDM, kompetensi dosen, kualifikasi tendik min D3, dan rasio mahasiswa thd dosen tetap (RMDT: 20 < X < 40). Standar Unggul: Evaluasi renstra SDM 4 unsur & rasio mhs/dosen 20 s.d 40. Tipe Data: Kombinasi.",
+                    "satudata_topic": "SDM",
+                    "satudata_keywords": "IAPT, BAN-PT, relevansi pendidikan, renstra, sdm, dosen, tendik, rasio, mhs, relevansi",
+                    "satudata_public": true
+                },
+                {
+                    "no": 7,
+                    "code": "IAPT26-07",
+                    "name": "Kecukupan Dosen Kualifikasi Doktor & Dosen Tidak Tetap",
+                    "description": "Sasaran: Masukan. Aspek Penilaian: A: Dosen kualifikasi Doktor min 30% (Syarat Perlu Unggul); B: Dosen tidak tetap < 40%; C: Prodi Doktor min 2 Guru Besar (>50%). Standar Unggul: Dosen S3 minimal 30% (PTN Akademik) & DTT < 40%. Status: SYARAT PERLU. Tipe Data: Kuantitatif.",
+                    "satudata_topic": "SDM",
+                    "satudata_keywords": "IAPT, BAN-PT, relevansi pendidikan, kecukupan, dosen, kualifikasi, doktor, tidak, tetap, relevansi",
+                    "satudata_public": true
+                },
+                {
+                    "no": 8,
+                    "code": "IAPT26-08",
+                    "name": "Sarana Prasarana Inklusif & Sistem K3",
+                    "description": "Sasaran: Masukan. Aspek Penilaian: Akses sarpras ramah disabilitas dan sistem K3 (kebakaran, darurat bencana, pengolahan limbah B3, lingkungan bebas rokok & NAPZA). Standar Unggul: Sarpras inklusif & regulasi K3 terimplementasi efektif. Tipe Data: Kualitatif.",
+                    "satudata_topic": "SARPRAS",
+                    "satudata_keywords": "IAPT, BAN-PT, relevansi pendidikan, sarana, prasarana, inklusif, relevansi, pendidikan, masukan",
+                    "satudata_public": true
+                },
+                {
+                    "no": 9,
+                    "code": "IAPT26-09",
+                    "name": "Sistem Informasi & Infrastruktur TIK",
+                    "description": "Sasaran: Masukan. Aspek Penilaian: Menyediakan akses TIK andal untuk pembelajaran daring, keamanan data, kebenaran pelaporan PD-Dikti, dan akses publik. Standar Unggul: TIK mencakup 5 aspek, andal & telah dievaluasi berkala. Tipe Data: Kualitatif.",
+                    "satudata_topic": "LAYANAN_UPT",
+                    "satudata_keywords": "IAPT, BAN-PT, relevansi pendidikan, informasi, infrastruktur, tik, relevansi, pendidikan, masukan",
+                    "satudata_public": true
+                },
+                {
+                    "no": 10,
+                    "code": "IAPT26-10",
+                    "name": "Peningkatan Pembelajaran & Mahasiswa Luar Prodi",
+                    "description": "Sasaran: Proses. Aspek Penilaian: A: Evaluasi pembelajaran berkala; B: Mahasiswa eligible ambil min 10 sks di luar prodi > 10%; C: Suasana belajar kondusif & platform digital. Standar Unggul: Bukti sahih perbaikan pembelajaran & mhs luar prodi > 10%. Tipe Data: Kombinasi.",
+                    "satudata_topic": "AKADEMIK",
+                    "satudata_keywords": "IAPT, BAN-PT, relevansi pendidikan, peningkatan, pembelajaran, mahasiswa, luar, prodi, relevansi, pendidikan",
+                    "satudata_public": true
+                },
+                {
+                    "no": 11,
+                    "code": "IAPT26-11",
+                    "name": "Persentase Dosen Tetap GB dan Lektor Kepala",
+                    "description": "Sasaran: Luaran. Aspek Penilaian: Syarat Perlu status terakreditasi unggul: Persentase Dosen Tetap dengan jabatan fungsional Guru Besar dan Lektor Kepala sekurang-kurangnya 25%. Standar Unggul: Rasio (GB + LK) terhadap DT sekurang-kurangnya 25%. Status: SYARAT PERLU. Tipe Data: Kuantitatif.",
+                    "satudata_topic": "SDM",
+                    "satudata_keywords": "IAPT, BAN-PT, relevansi pendidikan, persentase, dosen, tetap, lektor, kepala, relevansi, pendidikan",
+                    "satudata_public": true
+                },
+                {
+                    "no": 12,
+                    "code": "IAPT26-12",
+                    "name": "Efisiensi Edukasi & Pengukuran CPL Lulusan",
+                    "description": "Sasaran: Luaran. Aspek Penilaian: A: RPL < 20%, Kelulusan tepat waktu PKMTK > 40%, PK2MTK > 70%; B: Analisis evaluasi PD-Dikti; C: Bukti sahih asesmen CPL 3 tahun. Standar Unggul: RPL < 20%, PKMTK > 40%, PK2MTK > 70% & Asesmen CPL rutin. Tipe Data: Kombinasi.",
+                    "satudata_topic": "AKADEMIK",
+                    "satudata_keywords": "IAPT, BAN-PT, relevansi pendidikan, efisiensi, edukasi, pengukuran, cpl, lulusan, relevansi, pendidikan",
+                    "satudata_public": true
+                },
+                {
+                    "no": 13,
+                    "code": "IAPT26-13",
+                    "name": "Pendidikan Anti Korupsi (PAK)",
+                    "description": "Sasaran: Luaran. Aspek Penilaian: Menyelenggarakan PAK berupa sisipan/insersi dengan beban belajar minimal 4 sks pada MKWU (Pancasila, Kewarganegaraan) atau mata kuliah relevan. Standar Unggul: PAK terselenggara minimal 4 SKS pada seluruh jenjang. Tipe Data: Kualitatif.",
+                    "satudata_topic": "AKADEMIK",
+                    "satudata_keywords": "IAPT, BAN-PT, relevansi pendidikan, pendidikan, anti, korupsi, pak, relevansi, luaran",
+                    "satudata_public": true
+                },
+                {
+                    "no": 14,
+                    "code": "IAPT26-14",
+                    "name": "Kompetensi Lulusan Sesuai Diferensiasi Misi & Kepuasan",
+                    "description": "Sasaran: Dampak. Aspek Penilaian: A: Memenuhi min 3 dari 4 aspek (sertifikasi profesi >30%, kerja global >20%, pengalaman luar negeri >10%, inovasi); B: Tracer study & kepuasan. Standar Unggul: Memenuhi min 3 parameter keunggulan & Tracer > 50%. Tipe Data: Kuantitatif.",
+                    "satudata_topic": "AKADEMIK",
+                    "satudata_keywords": "IAPT, BAN-PT, relevansi pendidikan, kompetensi, lulusan, sesuai, diferensiasi, misi, kepuasan, relevansi",
+                    "satudata_public": true
+                },
+                {
+                    "no": 15,
+                    "code": "IAPT26-15",
+                    "name": "Prestasi Mhs, Waktu Tunggu, & Tren Mhs Baru",
+                    "description": "Sasaran: Dampak. Aspek Penilaian: A: Penurunan mhs baru PPM < 20%, Prestasi mhs PMAP > 0.01%, Lulusan kerja PLLK > 20%; B: Analisis akar masalah komprehensif. Standar Unggul: PPM < 20%, PMAP > 0.01%, PLLK > 20% & Analisis akar masalah. Tipe Data: Kombinasi.",
+                    "satudata_topic": "AKADEMIK",
+                    "satudata_keywords": "IAPT, BAN-PT, relevansi pendidikan, prestasi, mhs, waktu, tunggu, tren, baru, relevansi",
+                    "satudata_public": true
+                }
+            ]
+        },
+        {
+            "code": "IAPT-K3",
+            "name": "Relevansi Penelitian",
+            "indicators": [
+                {
+                    "no": 16,
+                    "code": "IAPT26-16",
+                    "name": "Renstra & Peta Jalan Penelitian Berdampak",
+                    "description": "Sasaran: Masukan. Aspek Penilaian: Memiliki Renstra & Roadmap Penelitian selaras diferensiasi misi, sarana pendanaan memadai, sistem TIK, dan pedoman peningkatan kompetensi peneliti. Standar Unggul: Renstra penelitian komprehensif, roadmap jelas, pedoman SDM. Tipe Data: Kualitatif.",
+                    "satudata_topic": "PENELITIAN",
+                    "satudata_keywords": "IAPT, BAN-PT, relevansi penelitian, renstra, peta, jalan, penelitian, berdampak, relevansi, masukan",
+                    "satudata_public": true
+                },
+                {
+                    "no": 17,
+                    "code": "IAPT26-17",
+                    "name": "Penyelenggaraan Proses Riset Berintegritas",
+                    "description": "Sasaran: Proses. Aspek Penilaian: Proses penelitian mencakup 6 aspek: tatacara review, legalitas reviewer, usulan, penugasan libatkan mhs (beri SKS), monev, dan dokumentasi luaran. Standar Unggul: Menjalankan 6 aspek proses riset etis & beri SKS riset mhs. Tipe Data: Kualitatif.",
+                    "satudata_topic": "PENELITIAN",
+                    "satudata_keywords": "IAPT, BAN-PT, relevansi penelitian, penyelenggaraan, proses, riset, berintegritas, relevansi, penelitian",
+                    "satudata_public": true
+                },
+                {
+                    "no": 18,
+                    "code": "IAPT26-18",
+                    "name": "Ketercapaian Luaran Riset & Rasio RLP",
+                    "description": "Sasaran: Luaran. Aspek Penilaian: A: Luaran lisensi terbuka & realisasi dana; B: Publikasi, HKI, produk jasa; C: Rasio luaran publikasi RLP >= 100% terhadap jumlah Dosen Tetap. Standar Unggul: Analisis luaran terbuka, publikasi/HKI, dan RLP >= 100%. Tipe Data: Kombinasi.",
+                    "satudata_topic": "PENELITIAN",
+                    "satudata_keywords": "IAPT, BAN-PT, relevansi penelitian, ketercapaian, luaran, riset, rasio, rlp, relevansi, penelitian",
+                    "satudata_public": true
+                },
+                {
+                    "no": 19,
+                    "code": "IAPT26-19",
+                    "name": "Bukti Rekognisi, Sitasi, & HKI Penelitian",
+                    "description": "Sasaran: Dampak. Aspek Penilaian: Memiliki bukti pengakuan bidang penelitian: publikasi, Paten, Hak Cipta, Desain Industri yang menunjukkan kolaborasi, sitasi tinggi, dan rekognisi. Standar Unggul: Bukti rekognisi, kolaborasi sitasi internasional, & HKI. Tipe Data: Kualitatif.",
+                    "satudata_topic": "PENELITIAN",
+                    "satudata_keywords": "IAPT, BAN-PT, relevansi penelitian, rekognisi, sitasi, hki, penelitian, relevansi, dampak",
+                    "satudata_public": true
+                }
+            ]
+        },
+        {
+            "code": "IAPT-K4",
+            "name": "Relevansi PkM",
+            "indicators": [
+                {
+                    "no": 20,
+                    "code": "IAPT26-20",
+                    "name": "Renstra, Peta Jalan PkM, & Pedoman Kepakaran",
+                    "description": "Sasaran: Masukan. Aspek Penilaian: Memiliki Renstra & Roadmap PkM sesuai diferensiasi misi, pendanaan terprogram, sistem TIK, dan pedoman peningkatan kualitas kepakaran dosen. Standar Unggul: Roadmap PkM jelas, sumber dana berkelanjutan, pedoman SDM. Tipe Data: Kualitatif.",
+                    "satudata_topic": "PENELITIAN",
+                    "satudata_keywords": "IAPT, BAN-PT, relevansi pkm, renstra, peta, jalan, pkm, pedoman, kepakaran, relevansi",
+                    "satudata_public": true
+                },
+                {
+                    "no": 21,
+                    "code": "IAPT26-21",
+                    "name": "Proses PkM Berintegritas & Keterlibatan Mahasiswa",
+                    "description": "Sasaran: Proses. Aspek Penilaian: Proses PkM berintegritas mencakup 6 aspek (review, legalitas penugasan, monev, dokumentasi) dan mahasiswa terbimbing memperoleh pengakuan SKS. Standar Unggul: 6 Aspek proses PkM berintegritas & rekognisi SKS mhs (KKN/PkM). Tipe Data: Kualitatif.",
+                    "satudata_topic": "PENELITIAN",
+                    "satudata_keywords": "IAPT, BAN-PT, relevansi pkm, proses, pkm, berintegritas, keterlibatan, mahasiswa, relevansi",
+                    "satudata_public": true
+                },
+                {
+                    "no": 22,
+                    "code": "IAPT26-22",
+                    "name": "Luaran PkM, Akses Terbuka, & Penerapan Karya",
+                    "description": "Sasaran: Luaran. Aspek Penilaian: A: Luaran PkM mutu bermanfaat lisensi terbuka; B: Karya dosen terekognisi/diterapkan masyarakat sesuai target dampak. Standar Unggul: Analisis luaran terbuka, berdampak, dan diadopsi masyarakat. Tipe Data: Kualitatif.",
+                    "satudata_topic": "PENELITIAN",
+                    "satudata_keywords": "IAPT, BAN-PT, relevansi pkm, luaran, pkm, akses, terbuka, penerapan, karya, relevansi",
+                    "satudata_public": true
+                },
+                {
+                    "no": 23,
+                    "code": "IAPT26-23",
+                    "name": "Rekognisi Dosen (RRD) & Rasio HKI PkM (RHKI)",
+                    "description": "Sasaran: Dampak. Aspek Penilaian: Pengakuan kepakaran profesional DT dari masyarakat/industri. Target dampak mencapai rasio RRD >= 100% dan RHKI >= 100% dari jumlah DT. Standar Unggul: Pengakuan kepakaran lembaga/individu, RRD & RHKI >= 100%. Tipe Data: Kuantitatif.",
+                    "satudata_topic": "PENELITIAN",
+                    "satudata_keywords": "IAPT, BAN-PT, relevansi pkm, rekognisi, dosen, rrd, rasio, hki, pkm, rhki",
+                    "satudata_public": true
+                }
+            ]
+        },
+        {
+            "code": "IAPT-K5",
+            "name": "Akuntabilitas",
+            "indicators": [
+                {
+                    "no": 24,
+                    "code": "IAPT26-24",
+                    "name": "Statuta, Struktur Organisasi, & Tupoksi Lengkap",
+                    "description": "Sasaran: Masukan. Aspek Penilaian: Memiliki bukti formal statuta (9 unsur lengkap) dan struktur organisasi (5 unsur: kebijakan, akademik, pengawas/penjaminan mutu, penunjang, pelaksana). Standar Unggul: Statuta legal formal & SOTK lengkap berfungsi konsisten. Tipe Data: Kualitatif.",
+                    "satudata_topic": "MUTU",
+                    "satudata_keywords": "IAPT, BAN-PT, akuntabilitas, statuta, struktur, organisasi, tupoksi, lengkap, masukan",
+                    "satudata_public": true
+                },
+                {
+                    "no": 25,
+                    "code": "IAPT26-25",
+                    "name": "Pengawasan, Mitigasi Risiko, & WBK/WBBM",
+                    "description": "Sasaran: Masukan. Aspek Penilaian: Pengawasan menjamin akuntabilitas & mitigasi risiko akademik/non-akademik, dibuktikan dengan minimal 2 fakultas/sekolah berpredikat WBK/WBBM PANRB. Standar Unggul: Regulasi mitigasi risiko & minimal 2 unit raih WBK/WBBM. Tipe Data: Kombinasi.",
+                    "satudata_topic": "MUTU",
+                    "satudata_keywords": "IAPT, BAN-PT, akuntabilitas, pengawasan, mitigasi, risiko, wbk, wbbm, masukan",
+                    "satudata_public": false
+                },
+                {
+                    "no": 26,
+                    "code": "IAPT26-26",
+                    "name": "Sistem Pengelolaan Data & Informasi Berbasis TIK",
+                    "description": "Sasaran: Masukan. Aspek Penilaian: Kebijakan dan keteraksesan sistem data kemahasiswaan, akademik, SDM, keuangan untuk pelaporan PD-Dikti dan keterbukaan informasi publik. Standar Unggul: Kebijakan formal TIK, master plan sistem informasi terpadu. Tipe Data: Kualitatif.",
+                    "satudata_topic": "LAYANAN_UPT",
+                    "satudata_keywords": "IAPT, BAN-PT, akuntabilitas, pengelolaan, data, informasi, berbasis, tik, masukan",
+                    "satudata_public": true
+                },
+                {
+                    "no": 27,
+                    "code": "IAPT26-27",
+                    "name": "Renstra Keuangan, Dana Non-UKT, & Beasiswa Afirmasi",
+                    "description": "Sasaran: Masukan. Aspek Penilaian: A: Renstra keuangan 5 thn & penerimaan non-mahasiswa minimal 10%; B: Kebijakan formal pendanaan untuk kelompok mahasiswa kurang mampu. Standar Unggul: Renstra keuangan formal, non-mahasiswa >= 10%, bantuan afirmasi. Tipe Data: Kombinasi.",
+                    "satudata_topic": "MUTU",
+                    "satudata_keywords": "IAPT, BAN-PT, akuntabilitas, renstra, keuangan, dana, non, ukt, beasiswa, afirmasi",
+                    "satudata_public": true
+                },
+                {
+                    "no": 28,
+                    "code": "IAPT26-28",
+                    "name": "Good University Governance (GUG) & Satgas PPKS",
+                    "description": "Sasaran: Proses. Aspek Penilaian: Praktik GUG (kredibilitas, transparansi, akuntabilitas, keadilan, manajemen risiko), lembaga kode etik, dan satgas pencegahan kekerasan/intoleransi. Standar Unggul: GUG 6 aspek dibuktikan konsisten, fungsi etik & Satgas PPKS. Tipe Data: Kualitatif.",
+                    "satudata_topic": "MUTU",
+                    "satudata_keywords": "IAPT, BAN-PT, akuntabilitas, good, university, governance, gug, satgas, ppks, proses",
+                    "satudata_public": true
+                },
+                {
+                    "no": 29,
+                    "code": "IAPT26-29",
+                    "name": "Sistem Pengelolaan Fungsional & 11 Aspek Manajemen",
+                    "description": "Sasaran: Proses. Aspek Penilaian: Keberfungsian POAC (Planning, Organizing, Staffing, Leading, Controlling) dan ketersediaan pedoman pada 11 aspek operasional perguruan tinggi. Standar Unggul: Bukti formal keberfungsian 5 fungsi POAC & 11 aspek operasional. Tipe Data: Kualitatif.",
+                    "satudata_topic": "MUTU",
+                    "satudata_keywords": "IAPT, BAN-PT, akuntabilitas, pengelolaan, fungsional, manajemen, proses",
+                    "satudata_public": true
+                },
+                {
+                    "no": 30,
+                    "code": "IAPT26-30",
+                    "name": "Keterwujudan Suasana Akademik yang Kondusif",
+                    "description": "Sasaran: Proses. Aspek Penilaian: Ketetapan formal kebijakan suasana akademik (otonomi keilmuan, kebebasan mimbar akademik) dan bukti keterlaksanaan tridharma menjunjung etika. Standar Unggul: Ketetapan formal kebebasan akademik & terlaksana konsisten. Tipe Data: Kualitatif.",
+                    "satudata_topic": "MUTU",
+                    "satudata_keywords": "IAPT, BAN-PT, akuntabilitas, keterwujudan, suasana, akademik, kondusif, proses",
+                    "satudata_public": true
+                },
+                {
+                    "no": 31,
+                    "code": "IAPT26-31",
+                    "name": "Penerimaan Mahasiswa Baru Inklusif & Perluasan Akses",
+                    "description": "Sasaran: Proses. Aspek Penilaian: A: Kebijakan PMB afirmatif, inklusif, adil (bebas SARA & disabilitas); B: Perluasan akses via PJJ, SPADA, sharing sumberdaya, beasiswa 3T, RPL. Standar Unggul: PMB adil inklusif & bukti perluasan akses min 2 cara terbukti. Tipe Data: Kualitatif.",
+                    "satudata_topic": "AKADEMIK",
+                    "satudata_keywords": "IAPT, BAN-PT, akuntabilitas, penerimaan, mahasiswa, baru, inklusif, perluasan, akses, proses",
+                    "satudata_public": true
+                },
+                {
+                    "no": 32,
+                    "code": "IAPT26-32",
+                    "name": "Pengelolaan & Layanan Mahasiswa (PKKMB, Konseling, MBKM)",
+                    "description": "Sasaran: Proses. Aspek Penilaian: A: Program penyiapan mhs baru 4 aspek (integritas, anti kekerasan, adaptasi); B: Layanan adm, bimbingan konseling, kesehatan, disabilitas, MBKM. Standar Unggul: Penyiapan mhs baru 4 aspek terencana & min 4 layanan prima. Tipe Data: Kualitatif.",
+                    "satudata_topic": "AKADEMIK",
+                    "satudata_keywords": "IAPT, BAN-PT, akuntabilitas, pengelolaan, layanan, mahasiswa, pkkmb, konseling, mbkm, proses",
+                    "satudata_public": true
+                },
+                {
+                    "no": 33,
+                    "code": "IAPT26-33",
+                    "name": "Pola Pengelolaan Keuangan Sesuai Status PT",
+                    "description": "Sasaran: Proses. Aspek Penilaian: Menjalankan pengelolaan keuangan sesuai status institusi (Satker/BLU/PTNBH) menjamin ketersediaan dana investasi dan operasional tridharma. Standar Unggul: Standar pengelolaan keuangan dijalankan konsisten & transparan. Tipe Data: Kualitatif.",
+                    "satudata_topic": "MUTU",
+                    "satudata_keywords": "IAPT, BAN-PT, akuntabilitas, pola, pengelolaan, keuangan, sesuai, status, proses",
+                    "satudata_public": true
+                },
+                {
+                    "no": 34,
+                    "code": "IAPT26-34",
+                    "name": "Tingkat Kepuasan Pemangku Kepentingan Tata Pamong",
+                    "description": "Sasaran: Luaran. Aspek Penilaian: Survei kepuasan tata pamong memenuhi 4 aspek (sahih, berkala, dianalisis, ditindaklanjuti) dengan hasil minimal 80% responden puas. Standar Unggul: Survei mencakup 4 aspek metodologi & kepuasan minimal 80%. Tipe Data: Kombinasi.",
+                    "satudata_topic": "MUTU",
+                    "satudata_keywords": "IAPT, BAN-PT, akuntabilitas, tingkat, kepuasan, pemangku, kepentingan, tata, pamong, luaran",
+                    "satudata_public": true
+                },
+                {
+                    "no": 35,
+                    "code": "IAPT26-35",
+                    "name": "Audit Eksternal Keuangan & Tindak Lanjut Temuan",
+                    "description": "Sasaran: Dampak. Aspek Penilaian: Syarat Perlu Status Terakreditasi Unggul: Audit keuangan oleh Inspektorat/KAP independen dan 100% temuan tahun sebelumnya telah ditindaklanjuti. Standar Unggul: Audit Inspektorat/KAP & seluruh temuan telah ditindaklanjuti. Status: SYARAT PERLU. Tipe Data: Kualitatif.",
+                    "satudata_topic": "MUTU",
+                    "satudata_keywords": "IAPT, BAN-PT, akuntabilitas, audit, eksternal, keuangan, tindak, lanjut, temuan, dampak",
+                    "satudata_public": false
+                }
+            ]
+        },
+        {
+            "code": "IAPT-K6",
+            "name": "Diferensiasi Misi",
+            "indicators": [
+                {
+                    "no": 36,
+                    "code": "IAPT26-36",
+                    "name": "Penetapan Diferensiasi Misi & Renstra Pengembangan",
+                    "description": "Sasaran: Masukan. Aspek Penilaian: Syarat Perlu Status Terakreditasi Unggul: Memiliki diferensiasi misi jelas & realistis, visi terukur, rencana jangka panjang (15-25 thn) & menengah. Standar Unggul: Misi berfokus spesifik (mandat pendirian) & roadmap terukur. Status: SYARAT PERLU. Tipe Data: Kualitatif.",
+                    "satudata_topic": "MUTU",
+                    "satudata_keywords": "IAPT, BAN-PT, diferensiasi misi, penetapan, diferensiasi, misi, renstra, pengembangan, masukan",
+                    "satudata_public": true
+                },
+                {
+                    "no": 37,
+                    "code": "IAPT26-37",
+                    "name": "Pelaksanaan Program Tridharma Selaras Renstra",
+                    "description": "Sasaran: Proses. Aspek Penilaian: Menjalankan program dan alokasi sumber daya yang spesifik dan terarah selaras dengan peta jalan pengembangan sesuai fokus misi. Standar Unggul: Konsistensi alokasi program kerja & evaluasi efisiensi berbasis data. Tipe Data: Kualitatif.",
+                    "satudata_topic": "MUTU",
+                    "satudata_keywords": "IAPT, BAN-PT, diferensiasi misi, pelaksanaan, program, tridharma, selaras, renstra, diferensiasi, misi",
+                    "satudata_public": true
+                },
+                {
+                    "no": 38,
+                    "code": "IAPT26-38",
+                    "name": "Penilaian Kesesuaian Capaian Tridharma thd Misi",
+                    "description": "Sasaran: Luaran. Aspek Penilaian: Evaluasi keterlaksanaan misi tahunan, benchmarking dengan pihak eksternal, pelaporan ke stakeholder, dan analisis SWOT untuk pembaruan strategi. Standar Unggul: Benchmarking eksternal, pelaporan stakeholder, & analisis SWOT. Tipe Data: Kualitatif.",
+                    "satudata_topic": "MUTU",
+                    "satudata_keywords": "IAPT, BAN-PT, diferensiasi misi, penilaian, kesesuaian, capaian, tridharma, misi, diferensiasi, luaran",
+                    "satudata_public": true
+                },
+                {
+                    "no": 39,
+                    "code": "IAPT26-39",
+                    "name": "Pengakuan & Rekognisi Eksternal Keunggulan Misi",
+                    "description": "Sasaran: Dampak. Aspek Penilaian: Syarat Perlu Status Terakreditasi Unggul: Pengakuan dan apresiasi dari masyarakat/DUDIK/pemerintah terhadap keunggulan khas tridharma dalam 5 thn. Standar Unggul: Rekognisi keunggulan tridharma & kontribusi nyata agenda nasional. Status: SYARAT PERLU. Tipe Data: Kualitatif.",
+                    "satudata_topic": "MUTU",
+                    "satudata_keywords": "IAPT, BAN-PT, diferensiasi misi, pengakuan, rekognisi, eksternal, keunggulan, misi, diferensiasi, dampak",
+                    "satudata_public": true
+                }
+            ]
+        }
+    ]
+}

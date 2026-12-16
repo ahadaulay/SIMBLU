@@ -22,10 +22,12 @@ Route::middleware('guest')->group(function (): void {
         ->middleware('throttle:60,1')
         ->name('login.captcha');
     Route::post('/login', [AuthController::class, 'login'])->name('login.store');
-    Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
-    Route::post('/register', [AuthController::class, 'register'])
-        ->middleware('throttle:3,1')
-        ->name('register.store');
+});
+
+Route::middleware('throttle:60,1')->group(function (): void {
+    Route::get('/share/isian/{token}', [ReportController::class, 'sharedEntry'])->name('shared-entries.show');
+    Route::get('/share/isian/{token}/lampiran/{attachment}', [ReportController::class, 'sharedAttachment'])
+        ->name('shared-entries.attachment');
 });
 
 Route::middleware('auth')->group(function (): void {

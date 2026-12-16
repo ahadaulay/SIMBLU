@@ -10,6 +10,17 @@
             'REVISION' => 'danger',
             'VERIFIED' => 'success',
         ];
+        $visibilityLabels = config('reporting.visibilities');
+        $visibilityColors = [
+            'PRIVATE' => 'secondary',
+            'LINK' => 'info',
+            'PUBLIC' => 'success',
+        ];
+        $visibilityOptions = [
+            'PRIVATE' => 'Hanya dapat diakses oleh pengguna internal yang login.',
+            'LINK' => 'Dapat dibuka tanpa login oleh siapa saja yang memiliki tautan.',
+            'PUBLIC' => 'Dapat dibuka lewat tautan dan siap dicari di halaman SatuData publik.',
+        ];
     @endphp
 
     <div class="row g-3 mb-4">
@@ -143,6 +154,7 @@
                                     <th>Penanggung jawab</th>
                                     <th>Kewajiban</th>
                                     <th>Status isian</th>
+                                    <th>Jenis data</th>
                                     <th class="text-end">Aksi</th>
                                 </tr>
                             </thead>
@@ -185,15 +197,36 @@
                                                 <span class="badge bg-light-danger text-danger">Belum diisi</span>
                                             @endif
                                         </td>
+                                        <td>
+                                            @if($item['report'] && $item['entry'])
+                                                @php
+                                                    $visibilityColor = $visibilityColors[$item['visibility']] ?? 'secondary';
+                                                @endphp
+                                                <span class="badge bg-light-{{ $visibilityColor }} text-{{ $visibilityColor }}">
+                                                    {{ $visibilityLabels[$item['visibility']] ?? $item['visibility'] }}
+                                                </span>
+                                            @else
+                                                <span class="text-muted small">—</span>
+                                            @endif
+                                        </td>
                                         <td class="text-end">
                                             @if($item['report'] && $item['entry'])
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm {{ $item['filled'] ? 'btn-primary' : 'btn-outline-secondary' }}"
-                                                    wire:click="viewEntry({{ $item['entry']->id }})"
-                                                >
-                                                    Lihat
-                                                </button>
+                                                <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm {{ $item['filled'] ? 'btn-primary' : 'btn-outline-secondary' }}"
+                                                        wire:click="viewEntry({{ $item['entry']->id }})"
+                                                    >
+                                                        Lihat
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-outline-primary"
+                                                        wire:click="openShareModal({{ $item['entry']->id }})"
+                                                    >
+                                                        <i class="ti ti-share me-1"></i>Share
+                                                    </button>
+                                                </div>
                                             @else
                                                 <button type="button" class="btn btn-sm btn-outline-secondary" disabled>
                                                     Belum ada laporan
@@ -405,10 +438,131 @@
         </div>
     </div>
 
+    <div class="modal fade" id="checklistShareModal" tabindex="-1" aria-labelledby="checklistShareModalTitle" wire:ignore.self>
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title mb-1" id="checklistShareModalTitle">
+                            Bagikan Isian Indikator
+                        </h5>
+                        @if($shareEntry)
+                            <div class="small text-muted">
+                                {{ $shareEntry['indicator_name'] }} · {{ $shareEntry['unit_name'] }}
+                            </div>
+                        @endif
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+
+                <form wire:submit="saveShare">
+                    <div class="modal-body">
+                        @if($shareFeedback)
+                            <div class="alert alert-success py-2" role="status">{{ $shareFeedback }}</div>
+                        @endif
+
+                        <fieldset class="mb-3">
+                            <legend class="form-label fs-6 mb-2">Jenis data</legend>
+                            <div class="d-flex flex-column gap-2">
+                                @foreach($visibilityOptions as $value => $description)
+                                    <label class="border rounded p-2 d-flex align-items-start gap-2" for="share-visibility-{{ strtolower($value) }}">
+                                        <input
+                                            id="share-visibility-{{ strtolower($value) }}"
+                                            class="form-check-input mt-1 flex-shrink-0"
+                                            type="radio"
+                                            name="shareVisibility"
+                                            value="{{ $value }}"
+                                            wire:model="shareVisibility"
+                                        >
+                                        <span>
+                                            <strong class="d-block">{{ $visibilityLabels[$value] ?? $value }}</strong>
+                                            <small class="text-muted">{{ $description }}</small>
+                                        </span>
+                                    </label>
+                                @endforeach
+                            </div>
+                            @error('shareVisibility')
+                                <div class="text-danger small mt-1">{{ $message }}</div>
+                            @enderror
+                        </fieldset>
+
+                        @if($shareUrl)
+                            <div class="border rounded p-3 bg-light">
+                                <label class="form-label small fw-semibold mb-1" for="checklist-share-url">Tautan berbagi</label>
+                                <div class="input-group input-group-sm">
+                                    <input
+                                        id="checklist-share-url"
+                                        type="text"
+                                        class="form-control bg-white"
+                                        value="{{ $shareUrl }}"
+                                        readonly
+                                    >
+                                    <button
+                                        type="button"
+                                        class="btn btn-outline-primary"
+                                        data-copy-share-url
+                                    >
+                                        Salin Link
+                                    </button>
+                                    <a
+                                        class="btn btn-outline-secondary"
+                                        href="{{ $shareUrl }}"
+                                        target="_blank"
+                                        rel="noopener"
+                                    >
+                                        Buka
+                                    </a>
+                                </div>
+                            </div>
+                        @else
+                            <div class="small text-muted">
+                                Simpan sebagai <strong>Pemilik Link</strong> atau <strong>Terbuka untuk Umum</strong> untuk membuat tautan berbagi.
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Tutup</button>
+                        <button type="submit" class="btn btn-primary" wire:loading.attr="disabled">Simpan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     @script
         <script>
             $wire.on('open-checklist-entry-modal', () => {
                 bootstrap.Modal.getOrCreateInstance(document.getElementById('checklistEntryModal')).show();
+            });
+            $wire.on('open-checklist-share-modal', () => {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('checklistShareModal')).show();
+            });
+
+            document.addEventListener('click', (event) => {
+                const button = event.target.closest('[data-copy-share-url]');
+                if (!button) return;
+
+                const input = document.getElementById('checklist-share-url');
+                if (!input) return;
+
+                const markCopied = () => {
+                    const original = button.textContent;
+                    button.textContent = 'Tersalin';
+                    setTimeout(() => { button.textContent = original; }, 1500);
+                };
+
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(input.value).then(markCopied).catch(() => {
+                        input.select();
+                        document.execCommand('copy');
+                        markCopied();
+                    });
+                } else {
+                    input.select();
+                    document.execCommand('copy');
+                    markCopied();
+                }
             });
         </script>
     @endscript

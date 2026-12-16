@@ -37,8 +37,10 @@ class ReportEditor extends Component
 
     public ?int $noteEntryId = null;
 
+    #[Locked]
     public ?int $detailEntryId = null;
 
+    #[Locked]
     public ?int $detailRowIndex = null;
 
     public array $detailDraft = [];
@@ -396,7 +398,7 @@ class ReportEditor extends Component
         $name = Str::limit(basename($file->getClientOriginalName()), 240, '');
 
         try {
-            DB::transaction(function () use ($entryId, $rowKey, $fieldCode, $file, $name, $workflow, &$path): void {
+            DB::transaction(function () use ($entryId, $rowIndex, $rowKey, $fieldCode, $file, $name, $workflow, &$path): void {
                 $report = $workflow->locked($this->reportId, $this->version);
                 $workflow->assertEditable($report);
                 $entry = $report->entries()->findOrFail($entryId);
@@ -416,6 +418,21 @@ class ReportEditor extends Component
                     'path' => $path,
                     'mime_type' => $file->getMimeType(),
                     'size' => $file->getSize(),
+                ]);
+                $rows = $entry->rows;
+                $savedIndex = collect($rows)->search(fn ($row) => ($row['key'] ?? null) === $rowKey);
+                if ($savedIndex === false) {
+                    $currentRow = $this->sections[$entryId]['rows'][$rowIndex];
+                    $currentRow['values'][$fieldCode] = $name;
+                    $rows[] = $currentRow;
+                } else {
+                    $rows[$savedIndex]['values'][$fieldCode] = $name;
+                }
+                // Persist the uploaded file reference immediately so browser refreshes before saving draft keep it visible.
+                $entry->update([
+                    'rows' => array_values($rows),
+                    'no_activity' => false,
+                    'source_entry_id' => null,
                 ]);
                 $report->increment('version');
                 $workflow->history($report, $report->status, 'File kolom indikator ditambahkan.');

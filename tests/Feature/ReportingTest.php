@@ -24,12 +24,15 @@ use App\Models\IndicatorAssignment;
 use App\Models\IndicatorCategory;
 use App\Models\IndicatorGroup;
 use App\Models\RecapMetric;
+use App\Models\ReportAttachment;
+use App\Models\ReportEntry;
 use App\Models\ReportingCycle;
 use App\Models\ReportingExport;
 use App\Models\ReportingPeriod;
 use App\Models\Unit;
 use App\Models\UnitReport;
 use App\Models\User;
+use App\Models\VerificationNote;
 use App\Services\IndicatorCalculator;
 use App\Services\ReportRecap;
 use App\Services\ReportWorkflow;
@@ -74,17 +77,68 @@ class ReportingTest extends TestCase
 
         $component = Livewire::test(ReportTable::class)
             ->assertSee('Laporan yang perlu diisi')
+            ->assertSee('Belum dibuka')
+            ->assertSee('bg-light-primary text-primary')
             ->assertViewHas('pendingPeriods', fn ($periods) => $periods->pluck('id')->all() === [$this->period->id]);
 
         $component->call('start', $this->period->id);
         $report = UnitReport::where('unit_id', $this->unit->id)->where('period_id', $this->period->id)->firstOrFail();
         $component->assertRedirect(route('reports.show', $report));
         Livewire::test(ReportTable::class)
-            ->assertDontSee('Laporan yang perlu diisi')
-            ->assertViewHas('pendingPeriods', fn ($periods) => $periods->isEmpty());
+            ->assertDontSee('Isi laporan')
+            ->assertSee('Buka laporan')
+            ->assertSee('bg-light-info text-info')
+            ->assertViewHas('pendingPeriods', fn ($periods) => $periods->isEmpty())
+            ->assertViewHas('draftRecords', fn ($records) => $records->pluck('id')->all() === [$report->id])
+            ->assertViewHas('records', fn ($records) => $records->isEmpty());
 
         $this->actingAs($this->admin);
         Livewire::test(ReportTable::class)->assertViewHas('pendingPeriods', fn ($periods) => $periods->isEmpty());
+    }
+
+    public function test_report_table_splits_pending_and_draft_from_other_statuses_with_colors(): void
+    {
+        $p1 = $this->period;
+        $p2 = ReportingPeriod::create(['year' => 2026, 'quarter' => 2, 'deadline' => '2026-07-10', 'status' => 'OPEN']);
+        $p3 = ReportingPeriod::create(['year' => 2026, 'quarter' => 3, 'deadline' => '2026-10-10', 'status' => 'OPEN']);
+        $p4 = ReportingPeriod::create(['year' => 2026, 'quarter' => 4, 'deadline' => '2026-12-10', 'status' => 'OPEN']);
+        $p5 = ReportingPeriod::create(['year' => 2027, 'quarter' => 1, 'deadline' => '2027-04-10', 'status' => 'OPEN']);
+
+        foreach ([$p2, $p3, $p4, $p5] as $period) {
+            $this->assign($period);
+        }
+
+        $this->actingAs($this->operator);
+        $workflow = app(ReportWorkflow::class);
+        $draft = $workflow->start($p2->id, $this->operator);
+        $submitted = $workflow->start($p3->id, $this->operator);
+        $submitted->update(['status' => 'SUBMITTED']);
+        $revision = $workflow->start($p4->id, $this->operator);
+        $revision->update(['status' => 'REVISION']);
+        $verified = $workflow->start($p5->id, $this->operator);
+        $verified->update(['status' => 'VERIFIED']);
+
+        Livewire::test(ReportTable::class)
+            ->assertViewHas('pendingPeriods', fn ($periods) => $periods->pluck('id')->all() === [$p1->id])
+            ->assertViewHas('draftRecords', fn ($records) => $records->pluck('id')->all() === [$draft->id])
+            ->assertViewHas('records', fn ($records) => collect($records->items())->pluck('id')->sort()->values()->all() === [$submitted->id, $revision->id, $verified->id])
+            ->assertSee('bg-light-primary text-primary')
+            ->assertSee('bg-light-info text-info')
+            ->assertSee('bg-light-warning text-warning')
+            ->assertSee('bg-light-danger text-danger')
+            ->assertSee('bg-light-success text-success')
+            ->set('status', 'DRAFT')
+            ->assertViewHas('pendingPeriods', fn ($periods) => $periods->isEmpty())
+            ->assertViewHas('draftRecords', fn ($records) => $records->pluck('id')->all() === [$draft->id])
+            ->assertViewHas('records', fn ($records) => $records->isEmpty())
+            ->set('status', 'PENDING')
+            ->assertViewHas('pendingPeriods', fn ($periods) => $periods->pluck('id')->all() === [$p1->id])
+            ->assertViewHas('draftRecords', fn ($records) => $records->isEmpty())
+            ->assertViewHas('records', fn ($records) => $records->isEmpty())
+            ->set('status', 'VERIFIED')
+            ->assertViewHas('pendingPeriods', fn ($periods) => $periods->isEmpty())
+            ->assertViewHas('draftRecords', fn ($records) => $records->isEmpty())
+            ->assertViewHas('records', fn ($records) => $records->pluck('id')->all() === [$verified->id]);
     }
 
     private User $admin;
@@ -322,6 +376,40 @@ class ReportingTest extends TestCase
         $definition['result_field'] = 'proof';
         $this->expectException(ValidationException::class);
         app(IndicatorCalculator::class)->validateDefinition($definition['fields'], [], 'SINGLE', 'proof', 'SUM', null);
+    }
+
+    public function test_uploaded_file_field_persists_across_page_refresh_without_saving_draft(): void
+    {
+        Storage::fake('local');
+        $this->configureAssignedIndicator([
+            'form_type' => 'DYNAMIC',
+            'result_field' => 'doc_name',
+            'aggregation' => 'DISTINCT',
+            'fields' => [
+                $this->field('doc_name', 'TEXT'),
+                array_replace($this->field('proof', 'FILE'), ['required' => true]),
+            ],
+        ]);
+        $report = $this->start();
+        $entry = $report->entries()->firstOrFail();
+
+        $component = Livewire::test(ReportEditor::class, ['reportId' => $report->id])
+            ->call('addRow', $entry->id)
+            ->set('sections.'.$entry->id.'.rows.0.values.doc_name', 'daa');
+
+        $rowKey = $component->get('sections.'.$entry->id.'.rows.0.key');
+
+        $component
+            ->set('fieldUploads.'.$entry->id.'.'.$rowKey.'.proof', UploadedFile::fake()->create('rekognisi.pdf', 10, 'application/pdf'))
+            ->assertHasNoErrors()
+            ->assertSet('sections.'.$entry->id.'.rows.0.values.proof', 'rekognisi.pdf');
+
+        // Simulate a browser refresh by mounting a fresh component instance without calling save().
+        Livewire::test(ReportEditor::class, ['reportId' => $report->id])
+            ->assertSet('sections.'.$entry->id.'.rows.0.key', $rowKey)
+            ->assertSet('sections.'.$entry->id.'.rows.0.values.doc_name', 'daa')
+            ->assertSet('sections.'.$entry->id.'.rows.0.values.proof', 'rekognisi.pdf')
+            ->assertSee('rekognisi.pdf');
     }
 
     public function test_assignment_lists_only_indicators_of_the_chosen_indicator_data(): void
@@ -1074,15 +1162,15 @@ class ReportingTest extends TestCase
         $this->assertSame('Lampiran dihapus.', $report->histories()->latest('id')->firstOrFail()->note);
     }
 
-    public function test_inactive_account_cannot_login_and_registration_cannot_assign_role(): void
+    public function test_inactive_account_cannot_login_and_public_registration_is_not_available(): void
     {
         auth()->logout();
         $this->operator->update(['active' => false, 'username' => 'operator', 'password' => 'Password123']);
         $this->get(route('login.captcha'))->assertOk();
         $captcha = (string) session(AuthController::CAPTCHA_CODE_SESSION_KEY);
         $this->post(route('login.store'), ['email' => 'operator', 'password' => 'Password123', 'captcha' => $captcha])->assertSessionHasErrors('email');
-        $this->post(route('register.store'), ['name' => 'New', 'email' => 'new@example.test', 'password' => 'Password123', 'password_confirmation' => 'Password123', 'role' => 'ADMIN'])->assertRedirect();
-        $this->assertNull(User::where('email', 'new@example.test')->firstOrFail()->role);
+        $this->post('/register', ['name' => 'New', 'email' => 'new@example.test', 'password' => 'Password123', 'password_confirmation' => 'Password123', 'role' => 'ADMIN'])->assertNotFound();
+        $this->assertDatabaseMissing('users', ['email' => 'new@example.test']);
     }
 
     public function test_filtered_metric_counts_people_once_across_units_and_periods(): void
@@ -1272,5 +1360,160 @@ class ReportingTest extends TestCase
         $this->actingAs($this->operator);
         $this->get(route('periods.show', $period))->assertForbidden();
         Livewire::test(PeriodChecklist::class, ['periodId' => $period->id])->assertForbidden();
+    }
+
+    public function test_admin_can_configure_indicator_entry_sharing_visibility_and_public_access(): void
+    {
+        Storage::fake('local');
+
+        $secondIndicator = Indicator::create([
+            'category_id' => $this->indicator->category_id,
+            'code' => 'SHARE-IND-2',
+            'name' => 'Indikator Kedua Rahasia',
+            'form_type' => 'SINGLE',
+            'aggregation' => 'SUM',
+            'result_field' => 'amount',
+            'fields' => [$this->field('amount')],
+            'items' => [],
+            'created_by' => $this->admin->id,
+        ]);
+
+        $collection = DataCollection::create(['name' => 'Data Berbagi', 'created_by' => $this->admin->id]);
+        $cycle = ReportingCycle::create([
+            'collection_id' => $collection->id,
+            'year' => 2026,
+            'frequency' => 'QUARTERLY',
+            'created_by' => $this->admin->id,
+        ]);
+        $period = $cycle->periods()->create([
+            'year' => 2026,
+            'quarter' => 1,
+            'deadline' => '2026-03-31',
+            'status' => 'OPEN',
+        ]);
+        $otherPeriod = $cycle->periods()->create([
+            'year' => 2026,
+            'quarter' => 2,
+            'deadline' => '2026-06-30',
+            'status' => 'OPEN',
+        ]);
+
+        IndicatorAssignment::create(['period_id' => $period->id, 'unit_id' => $this->unit->id, 'indicator_id' => $this->indicator->id, 'required' => true, 'assigned_by' => $this->admin->id]);
+        IndicatorAssignment::create(['period_id' => $period->id, 'unit_id' => $this->unit->id, 'indicator_id' => $secondIndicator->id, 'required' => true, 'assigned_by' => $this->admin->id]);
+
+        $report = app(ReportWorkflow::class)->start($period->id, $this->operator);
+        $entry = $report->entries()->where('indicator_id', $this->indicator->id)->firstOrFail();
+        $otherEntry = $report->entries()->where('indicator_id', $secondIndicator->id)->firstOrFail();
+
+        $entry->update([
+            'rows' => [['key' => 'single', 'label' => $this->indicator->name, 'values' => ['amount' => 77], 'details' => []]],
+            'explanation' => 'Penjelasan terbuka untuk penerima link.',
+        ]);
+
+        Storage::disk('local')->put('reports/shared-doc.pdf', 'pdf-content');
+        Storage::disk('local')->put('reports/private-doc.pdf', 'secret-content');
+
+        $entryAttachment = ReportAttachment::create([
+            'report_id' => $report->id,
+            'entry_id' => $entry->id,
+            'uploaded_by' => $this->operator->id,
+            'name' => 'bukti-isian.pdf',
+            'path' => 'reports/shared-doc.pdf',
+            'mime_type' => 'application/pdf',
+            'size' => 11,
+        ]);
+        $otherAttachment = ReportAttachment::create([
+            'report_id' => $report->id,
+            'entry_id' => $otherEntry->id,
+            'uploaded_by' => $this->operator->id,
+            'name' => 'bukti-rahasia.pdf',
+            'path' => 'reports/private-doc.pdf',
+            'mime_type' => 'application/pdf',
+            'size' => 14,
+        ]);
+        VerificationNote::create([
+            'report_id' => $report->id,
+            'entry_id' => $entry->id,
+            'user_id' => $this->admin->id,
+            'note' => 'Catatan internal verifikator yang tidak boleh bocor.',
+        ]);
+
+        // Default visibility is PRIVATE with no share token.
+        $this->assertSame(ReportEntry::VISIBILITY_PRIVATE, $entry->fresh()->visibility);
+        $this->assertNull($entry->fresh()->share_token);
+
+        // Admin configures sharing to LINK (Pemilik Link).
+        $this->actingAs($this->admin);
+        Livewire::test(PeriodChecklist::class, ['periodId' => $period->id])
+            ->assertSee('wire:click="openShareModal('.$entry->id.')"', false)
+            ->call('openShareModal', $entry->id)
+            ->assertDispatched('open-checklist-share-modal')
+            ->assertSet('shareVisibility', ReportEntry::VISIBILITY_PRIVATE)
+            ->set('shareVisibility', ReportEntry::VISIBILITY_LINK)
+            ->call('saveShare')
+            ->assertHasNoErrors();
+
+        $entry->refresh();
+        $this->assertSame(ReportEntry::VISIBILITY_LINK, $entry->visibility);
+        $this->assertNotNull($entry->share_token);
+        $token = $entry->share_token;
+
+        // Guest can open the shared link and download only this entry's attachment, without internal notes.
+        auth()->logout();
+        $this->get(route('shared-entries.show', ['token' => $token]))
+            ->assertOk()
+            ->assertSee($this->indicator->name)
+            ->assertSee($this->unit->name)
+            ->assertSee('77')
+            ->assertSee('Penjelasan terbuka untuk penerima link.')
+            ->assertSee('Pemilik Link')
+            ->assertSee('bukti-isian.pdf')
+            ->assertDontSee('Catatan internal verifikator yang tidak boleh bocor.');
+
+        $this->get(route('shared-entries.attachment', ['token' => $token, 'attachment' => $entryAttachment]))
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        $this->get(route('shared-entries.attachment', ['token' => $token, 'attachment' => $otherAttachment]))
+            ->assertNotFound();
+
+        // Admin switches visibility to PUBLIC (Terbuka untuk Umum); token stays valid and entry is queryable as PUBLIC.
+        $this->actingAs($this->admin);
+        Livewire::test(PeriodChecklist::class, ['periodId' => $period->id])
+            ->call('openShareModal', $entry->id)
+            ->set('shareVisibility', ReportEntry::VISIBILITY_PUBLIC)
+            ->call('saveShare')
+            ->assertHasNoErrors();
+
+        $entry->refresh();
+        $this->assertSame(ReportEntry::VISIBILITY_PUBLIC, $entry->visibility);
+        $this->assertSame($token, $entry->share_token);
+
+        auth()->logout();
+        $this->get(route('shared-entries.show', ['token' => $token]))
+            ->assertOk()
+            ->assertSee('Terbuka untuk Umum');
+
+        // Admin switches back to PRIVATE (Rahasia); token is cleared and the old link stops working immediately.
+        $this->actingAs($this->admin);
+        Livewire::test(PeriodChecklist::class, ['periodId' => $period->id])
+            ->call('openShareModal', $entry->id)
+            ->set('shareVisibility', ReportEntry::VISIBILITY_PRIVATE)
+            ->call('saveShare')
+            ->assertHasNoErrors();
+
+        $entry->refresh();
+        $this->assertSame(ReportEntry::VISIBILITY_PRIVATE, $entry->visibility);
+        $this->assertNull($entry->share_token);
+
+        auth()->logout();
+        $this->get(route('shared-entries.show', ['token' => $token]))->assertNotFound();
+        $this->get(route('shared-entries.attachment', ['token' => $token, 'attachment' => $entryAttachment]))->assertNotFound();
+
+        // Admin cannot open share modal for an entry outside the current period.
+        $this->actingAs($this->admin);
+        Livewire::test(PeriodChecklist::class, ['periodId' => $otherPeriod->id])
+            ->call('openShareModal', $entry->id)
+            ->assertNotFound();
     }
 }

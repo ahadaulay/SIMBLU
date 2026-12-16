@@ -9,7 +9,9 @@ use App\Models\UnitReport;
 use App\Services\IndicatorCalculator;
 use App\Services\ReportWorkflow;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -26,6 +28,15 @@ class PeriodChecklist extends Component
     public string $fillStatus = '';
 
     public ?int $selectedEntryId = null;
+
+    #[Locked]
+    public ?int $shareEntryId = null;
+
+    public string $shareVisibility = ReportEntry::VISIBILITY_PRIVATE;
+
+    public ?string $shareUrl = null;
+
+    public ?string $shareFeedback = null;
 
     public function mount(int $periodId): void
     {
@@ -47,6 +58,40 @@ class PeriodChecklist extends Component
 
         $this->selectedEntryId = $entryId;
         $this->dispatch('open-checklist-entry-modal');
+    }
+
+    public function openShareModal(int $entryId): void
+    {
+        $entry = $this->findPeriodEntry($entryId);
+
+        $this->shareEntryId = $entry->id;
+        $this->shareVisibility = $entry->visibility;
+        $this->shareUrl = $entry->shareUrl();
+        $this->shareFeedback = null;
+        $this->resetValidation();
+        $this->dispatch('open-checklist-share-modal');
+    }
+
+    public function saveShare(): void
+    {
+        Gate::authorize('reporting-admin');
+        abort_if($this->shareEntryId === null, 404);
+
+        $data = $this->validate([
+            'shareVisibility' => ['required', Rule::in(array_keys(config('reporting.visibilities', [])))],
+        ], [], [
+            'shareVisibility' => 'jenis data',
+        ]);
+
+        $shareUrl = DB::transaction(function () use ($data): ?string {
+            $entry = $this->findPeriodEntry($this->shareEntryId, true);
+            $entry->updateVisibility($data['shareVisibility']);
+
+            return $entry->shareUrl();
+        });
+
+        $this->shareUrl = $shareUrl;
+        $this->shareFeedback = 'Pengaturan berbagi berhasil disimpan.';
     }
 
     public function render(ReportWorkflow $workflow): View
@@ -88,6 +133,7 @@ class PeriodChecklist extends Component
                 'entry' => $entry,
                 'filled' => $filled,
                 'no_activity' => $entry?->effectiveNoActivity() ?? false,
+                'visibility' => $entry?->visibility ?? ReportEntry::VISIBILITY_PRIVATE,
             ];
         });
 
@@ -154,6 +200,10 @@ class PeriodChecklist extends Component
             }
         }
 
+        $shareEntry = $this->shareEntryId !== null
+            ? $items->first(fn (array $row): bool => $row['entry']?->id === $this->shareEntryId)
+            : null;
+
         return view('livewire.period-checklist', [
             'period' => $period,
             'totalIndicators' => $items->count(),
@@ -163,6 +213,23 @@ class PeriodChecklist extends Component
             'units' => $unitSummaries->values(),
             'unitGroups' => $unitGroups,
             'selectedEntry' => $selectedEntry,
+            'shareEntry' => $shareEntry,
         ]);
+    }
+
+    private function findPeriodEntry(int $entryId, bool $forUpdate = false): ReportEntry
+    {
+        $query = ReportEntry::query()
+            ->whereKey($entryId)
+            ->whereHas('report', fn ($query) => $query->where('period_id', $this->periodId));
+
+        if ($forUpdate) {
+            $query->lockForUpdate();
+        }
+
+        $entry = $query->first();
+        abort_if($entry === null, 404);
+
+        return $entry;
     }
 }

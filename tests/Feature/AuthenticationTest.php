@@ -12,7 +12,7 @@ class AuthenticationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_guest_can_open_login_and_register_pages(): void
+    public function test_guest_can_open_login_and_public_registration_is_disabled(): void
     {
         $response = $this->get(route('login'))
             ->assertOk()
@@ -21,15 +21,22 @@ class AuthenticationTest extends TestCase
             ->assertSee('id="captcha-image"', false)
             ->assertSee('id="refresh-captcha"', false)
             ->assertSee('name="captcha"', false)
-            ->assertSee('event.currentTarget.requestSubmit()', false);
+            ->assertSee('event.currentTarget.requestSubmit()', false)
+            ->assertDontSee('/register');
 
         $response->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
             ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
 
-        $this->get(route('register'))
-            ->assertOk()
-            ->assertSee('Buat akun');
+        $this->get('/register')->assertNotFound();
+        $this->post('/register', [
+            'name' => 'Pengguna Baru',
+            'email' => 'baru@example.test',
+            'password' => 'Password123',
+            'password_confirmation' => 'Password123',
+        ])->assertNotFound();
+
+        $this->assertDatabaseMissing('users', ['email' => 'baru@example.test']);
     }
 
     public function test_guest_can_fetch_login_captcha_svg(): void
@@ -45,20 +52,6 @@ class AuthenticationTest extends TestCase
         $this->assertIsString($code);
         $this->assertSame(5, strlen($code));
         $this->assertIsInt(session(AuthController::CAPTCHA_EXPIRES_SESSION_KEY));
-    }
-
-    public function test_user_can_register_and_is_logged_in(): void
-    {
-        $response = $this->post(route('register.store'), [
-            'name' => 'Admin Gedung',
-            'email' => 'admin@example.test',
-            'password' => 'Password123',
-            'password_confirmation' => 'Password123',
-        ]);
-
-        $response->assertRedirect(route('dashboard'));
-        $this->assertAuthenticated();
-        $this->assertDatabaseHas('users', ['email' => 'admin@example.test']);
     }
 
     public function test_user_can_login_and_logout(): void
@@ -169,18 +162,6 @@ class AuthenticationTest extends TestCase
             $errors->first('email'),
             'Terlalu banyak percobaan login.',
         ));
-    }
-
-    public function test_registration_rejects_weak_password(): void
-    {
-        $this->post(route('register.store'), [
-            'name' => 'Pengguna Baru',
-            'email' => 'baru@example.test',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
-        ])->assertSessionHasErrors('password');
-
-        $this->assertDatabaseMissing('users', ['email' => 'baru@example.test']);
     }
 
     public function test_authenticated_user_can_view_profile(): void

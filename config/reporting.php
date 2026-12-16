@@ -13,6 +13,11 @@ return [
     'attachment_types' => ['pdf', 'xlsx', 'docx'],
     'field_file_types' => ['pdf', 'xls', 'xlsx', 'docx'],
     'statuses' => ['DRAFT' => 'Draf', 'SUBMITTED' => 'Diajukan', 'REVISION' => 'Perlu revisi', 'VERIFIED' => 'Terverifikasi'],
+    'visibilities' => [
+        'PRIVATE' => 'Rahasia',
+        'LINK' => 'Pemilik Link',
+        'PUBLIC' => 'Terbuka untuk Umum',
+    ],
     'satudata_topics' => [
         'AKADEMIK' => 'Akademik & Kemahasiswaan',
         'SDM' => 'SDM & Kepegawaian',

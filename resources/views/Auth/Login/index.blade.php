@@ -62,8 +62,6 @@
         <button class="btn btn-primary d-grid w-100" type="submit">Login</button>
     </form>
 
-    <p class="text-center mb-0">Belum punya akun? <a href="{{ route('register') }}">Daftar</a></p>
-
     <script>
         const loginForm = document.getElementById('login-form');
         const captchaImage = document.getElementById('captcha-image');

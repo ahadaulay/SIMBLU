@@ -32,6 +32,7 @@ class ReportTable extends Component
     public function updated($property): void
     {
         if (in_array($property, ['search', 'status', 'periodId'])) {
+            $this->resetPage('draftPage');
             $this->resetPage();
         }
     }
@@ -44,16 +45,28 @@ class ReportTable extends Component
 
     public function render(): View
     {
-        $query = UnitReport::with(['period', 'unit', 'entries.sourceEntry', 'attachments'])
+        $baseQuery = UnitReport::with(['period', 'unit', 'entries.sourceEntry', 'attachments'])
             ->when(auth()->user()->role === 'UNIT', fn ($q) => $q->where('unit_id', auth()->user()->unit_id))
             ->when($this->periodId !== '', fn ($q) => $q->where('period_id', $this->periodId))
             ->when($this->status !== '', fn ($q) => $q->where('status', $this->status))
             ->whereHas('unit', fn ($q) => $q->where('name', 'like', '%'.trim($this->search).'%'));
 
+        $draftRecords = (clone $baseQuery)
+            ->where('status', 'DRAFT')
+            ->latest()
+            ->paginate(10, ['*'], 'draftPage');
+
+        $records = (clone $baseQuery)
+            ->where('status', '!=', 'DRAFT')
+            ->latest()
+            ->paginate(10);
+
         return view('livewire.report-table', [
-            'records' => $query->latest()->paginate(10),
+            'draftRecords' => $draftRecords,
+            'records' => $records,
             'periods' => ReportingPeriod::orderByDesc('year')->orderByDesc('quarter')->get(),
             'pendingPeriods' => $this->pendingPeriods(),
+            'workflow' => app(ReportWorkflow::class),
         ]);
     }
 
@@ -68,8 +81,18 @@ class ReportTable extends Component
             return collect();
         }
 
+        if ($this->status !== '' && $this->status !== 'PENDING') {
+            return collect();
+        }
+
+        $search = trim($this->search);
+        if ($search !== '' && ! str_contains(mb_strtolower($user->unit?->name ?? ''), mb_strtolower($search))) {
+            return collect();
+        }
+
         return ReportingPeriod::with('cycle')
             ->where('status', 'OPEN')
+            ->when($this->periodId !== '', fn ($q) => $q->where('id', $this->periodId))
             ->whereIn('id', IndicatorAssignment::where('unit_id', $user->unit_id)->select('period_id'))
             ->whereDoesntHave('reports', fn ($q) => $q->where('unit_id', $user->unit_id))
             ->orderByDesc('year')

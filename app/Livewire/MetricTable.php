@@ -35,7 +35,12 @@ class MetricTable extends Component
     public function mount(): void
     {
         $indicatorId = request()->integer('indicator');
-        $this->indicatorId = Indicator::whereKey($indicatorId)->exists() ? $indicatorId : null;
+        $this->indicatorId = Indicator::query()
+            ->accessibleBy(auth()->user())
+            ->whereKey($indicatorId)
+            ->exists()
+            ? $indicatorId
+            : null;
         $this->createOnLoad = $this->indicatorId !== null && request()->boolean('create');
     }
 
@@ -66,6 +71,7 @@ class MetricTable extends Component
     public function openEditModal(int $id): void
     {
         $record = RecapMetric::findOrFail($id);
+        abort_unless(RecapMetric::query()->accessibleBy(auth()->user())->whereKey($record->id)->exists(), 403);
         $this->editingId = $id;
         $this->form = $record->only(array_keys($this->form));
         $this->filterValues = implode("\n", $record->filter_values);
@@ -82,6 +88,7 @@ class MetricTable extends Component
             'form.filter_field' => ['nullable', 'string', 'max:30'], 'form.combine_units' => ['boolean'], 'form.active' => ['boolean'], 'filterValues' => ['nullable', 'string', 'max:5000'],
         ])['form'];
         $indicator = Indicator::findOrFail($data['indicator_id']);
+        abort_unless(Indicator::query()->accessibleBy(auth()->user())->whereKey($indicator->id)->exists(), 403);
         $calculator->validateDefinition($indicator->fields, $indicator->items, $indicator->form_type, $data['result_field'], $data['aggregation'], $data['denominator_field'] ?: null);
         $values = array_values(array_filter(array_map('trim', preg_split('/\R/', $this->filterValues)), fn ($v) => $v !== ''));
         if ($data['filter_field'] && (! in_array($data['filter_field'], array_column($indicator->fields, 'code'), true) || $values === [])) {
@@ -89,7 +96,12 @@ class MetricTable extends Component
 
             return;
         }
-        $record = $this->editingId ? RecapMetric::findOrFail($this->editingId) : new RecapMetric;
+        if ($this->editingId) {
+            $record = RecapMetric::findOrFail($this->editingId);
+            abort_unless(RecapMetric::query()->accessibleBy(auth()->user())->whereKey($record->id)->exists(), 403);
+        } else {
+            $record = new RecapMetric;
+        }
         $record->fill($data + ['indicator_version' => $indicator->version, 'filter_values' => $values])->save();
         $this->dispatch('close-metric-modal');
         session()->flash('success', 'Pemetaan rekap disimpan untuk versi indikator terpilih.');
@@ -97,15 +109,18 @@ class MetricTable extends Component
 
     public function render(): View
     {
+        $user = auth()->user();
+
         return view('livewire.metric-table', [
             'records' => RecapMetric::with('indicator')
+                ->accessibleBy($user)
                 ->when($this->indicatorId, fn ($query) => $query->where('indicator_id', $this->indicatorId))
                 ->where('name', 'like', '%'.trim($this->search).'%')
                 ->orderBy('name')
                 ->paginate(10),
-            'indicators' => Indicator::orderBy('name')->get(),
-            'source' => Indicator::find($this->form['indicator_id']),
-            'selectedIndicator' => $this->indicatorId ? Indicator::find($this->indicatorId) : null,
+            'indicators' => Indicator::query()->accessibleBy($user)->orderBy('name')->get(),
+            'source' => $this->form['indicator_id'] ? Indicator::query()->accessibleBy($user)->find($this->form['indicator_id']) : null,
+            'selectedIndicator' => $this->indicatorId ? Indicator::query()->accessibleBy($user)->find($this->indicatorId) : null,
         ]);
     }
 }

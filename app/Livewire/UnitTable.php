@@ -40,7 +40,7 @@ class UnitTable extends Component
 
     public function boot(): void
     {
-        Gate::authorize('reporting-admin');
+        Gate::authorize('reporting-superadmin');
     }
 
     public function updatingSearch(): void
@@ -87,7 +87,7 @@ class UnitTable extends Component
 
     public function save(): void
     {
-        Gate::authorize('reporting-admin');
+        Gate::authorize('reporting-superadmin');
         $validated = $this->validate([
             'form.code' => [
                 'required',

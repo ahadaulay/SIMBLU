@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -19,6 +20,32 @@ class Indicator extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(IndicatorCategory::class, 'category_id');
+    }
+
+    public function scopeAccessibleBy(Builder $query, User $user): Builder
+    {
+        if ($user->isSuperAdmin() || $user->role === User::ROLE_PIMPINAN) {
+            return $query;
+        }
+
+        if ($user->role === User::ROLE_UNIT) {
+            return $query->whereIn(
+                'indicators.id',
+                IndicatorAssignment::where('unit_id', $user->unit_id)->select('indicator_id')
+            );
+        }
+
+        if (! $user->isAdmin()) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where(function (Builder $inner) use ($user): void {
+            $inner->whereHas('category.group', fn (Builder $groupQuery) => $groupQuery->accessibleBy($user))
+                ->orWhere(function (Builder $legacy) use ($user): void {
+                    $legacy->where('indicators.created_by', $user->id)
+                        ->whereDoesntHave('category.group');
+                });
+        });
     }
 
     public function definition(): array

@@ -43,7 +43,9 @@ class ReportingCycleTable extends Component
 
     public function mount(int $collectionId): void
     {
-        $this->collectionId = DataCollection::findOrFail($collectionId)->id;
+        $collection = DataCollection::findOrFail($collectionId);
+        abort_unless($collection->isAccessibleBy(auth()->user()), 403);
+        $this->collectionId = $collection->id;
         $this->form['year'] = (int) now()->year;
     }
 
@@ -86,6 +88,7 @@ class ReportingCycleTable extends Component
     public function save(): void
     {
         Gate::authorize('reporting-admin');
+        abort_unless(DataCollection::findOrFail($this->collectionId)->isAccessibleBy(auth()->user()), 403);
 
         $data = $this->validate([
             'form.year' => [
@@ -124,6 +127,7 @@ class ReportingCycleTable extends Component
 
     public function openDetail(int $cycleId): void
     {
+        abort_unless(DataCollection::findOrFail($this->collectionId)->isAccessibleBy(auth()->user()), 403);
         $cycle = $this->cycles()->with('periods')->findOrFail($cycleId);
 
         $this->detailCycleId = $cycle->id;
@@ -146,6 +150,7 @@ class ReportingCycleTable extends Component
     public function saveStatuses(): void
     {
         Gate::authorize('reporting-admin');
+        abort_unless(DataCollection::findOrFail($this->collectionId)->isAccessibleBy(auth()->user()), 403);
         $cycle = $this->cycles()->with('periods')->findOrFail($this->detailCycleId);
         $rules = [];
 
@@ -217,7 +222,9 @@ class ReportingCycleTable extends Component
 
     private function cycles(): Builder
     {
-        return ReportingCycle::query()->where('collection_id', $this->collectionId);
+        return ReportingCycle::query()
+            ->accessibleBy(auth()->user())
+            ->where('collection_id', $this->collectionId);
     }
 
     private function segments(int $year, string $frequency): array

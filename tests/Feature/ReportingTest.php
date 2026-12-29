@@ -154,7 +154,7 @@ class ReportingTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->admin = User::factory()->create(['role' => 'ADMIN']);
+        $this->admin = User::factory()->create(['role' => User::ROLE_SUPERADMIN]);
         $this->unit = Unit::create(['code' => 'ACA', 'name' => 'Akademik']);
         $this->operator = User::factory()->create(['role' => 'UNIT', 'unit_id' => $this->unit->id]);
         $this->period = ReportingPeriod::create(['year' => 2026, 'quarter' => 1, 'deadline' => '2026-04-10', 'status' => 'OPEN']);
@@ -1515,5 +1515,170 @@ class ReportingTest extends TestCase
         Livewire::test(PeriodChecklist::class, ['periodId' => $otherPeriod->id])
             ->call('openShareModal', $entry->id)
             ->assertNotFound();
+    }
+
+    public function test_period_checklist_displays_inline_entry_details_and_searches_filled_values(): void
+    {
+        Storage::fake('local');
+
+        $collection = DataCollection::create(['name' => 'Data Detail Ceklis', 'created_by' => $this->admin->id]);
+        $cycle = ReportingCycle::create([
+            'collection_id' => $collection->id,
+            'year' => 2026,
+            'frequency' => 'QUARTERLY',
+            'created_by' => $this->admin->id,
+        ]);
+        $period = $cycle->periods()->create([
+            'year' => 2026,
+            'quarter' => 1,
+            'deadline' => '2026-03-31',
+            'status' => 'OPEN',
+        ]);
+
+        $dynamicIndicator = Indicator::create([
+            'category_id' => $this->indicator->category_id,
+            'code' => 'DYN-KEG-1',
+            'name' => 'Daftar Kegiatan Akademik',
+            'form_type' => 'DYNAMIC',
+            'aggregation' => 'SUM',
+            'direction' => 'UP_GOOD',
+            'result_field' => 'participants',
+            'fields' => [
+                $this->field('activity_name', 'TEXT'),
+                $this->field('participants', 'NUMBER'),
+            ],
+            'items' => [],
+            'created_by' => $this->admin->id,
+        ]);
+
+        $unfilledIndicator = Indicator::create([
+            'category_id' => $this->indicator->category_id,
+            'code' => 'UNF-IND-2',
+            'name' => 'Indikator Belum Terisi',
+            'form_type' => 'SINGLE',
+            'aggregation' => 'SUM',
+            'result_field' => 'amount',
+            'fields' => [$this->field('amount')],
+            'items' => [],
+            'created_by' => $this->admin->id,
+        ]);
+
+        $responsible = User::factory()->create([
+            'name' => 'Dr. Ahmad Fauzi',
+            'role' => 'UNIT',
+            'unit_id' => $this->unit->id,
+        ]);
+
+        IndicatorAssignment::create([
+            'period_id' => $period->id,
+            'unit_id' => $this->unit->id,
+            'indicator_id' => $dynamicIndicator->id,
+            'responsible_user_id' => $responsible->id,
+            'required' => true,
+            'assigned_by' => $this->admin->id,
+        ]);
+        IndicatorAssignment::create([
+            'period_id' => $period->id,
+            'unit_id' => $this->unit->id,
+            'indicator_id' => $unfilledIndicator->id,
+            'required' => true,
+            'assigned_by' => $this->admin->id,
+        ]);
+
+        $report = app(ReportWorkflow::class)->start($period->id, $this->operator);
+        $filledEntry = $report->entries()->where('indicator_id', $dynamicIndicator->id)->firstOrFail();
+        $filledEntry->update([
+            'rows' => [
+                [
+                    'key' => 'row-1',
+                    'label' => 'Seminar Nasional AI',
+                    'values' => [
+                        'activity_name' => 'Seminar Nasional AI',
+                        'participants' => 1500,
+                    ],
+                    'details' => [
+                        ['name' => 'Mahasiswa Syariah', 'amount' => 1000],
+                        ['name' => 'Dosen Tetap', 'amount' => 500],
+                    ],
+                ],
+                [
+                    'key' => 'row-2',
+                    'label' => 'Workshop Kurikulum OBE',
+                    'values' => [
+                        'activity_name' => 'Workshop Kurikulum OBE',
+                        'participants' => 45,
+                    ],
+                    'details' => [],
+                ],
+            ],
+            'explanation' => 'Terlaksana sesuai jadwal semester ganjil.',
+        ]);
+
+        Storage::disk('local')->put('reports/daftar-hadir.pdf', 'pdf');
+        ReportAttachment::create([
+            'report_id' => $report->id,
+            'entry_id' => $filledEntry->id,
+            'uploaded_by' => $this->operator->id,
+            'name' => 'daftar-hadir-seminar.pdf',
+            'path' => 'reports/daftar-hadir.pdf',
+            'mime_type' => 'application/pdf',
+            'size' => 3,
+        ]);
+
+        $this->actingAs($this->admin);
+        Livewire::test(PeriodChecklist::class, ['periodId' => $period->id])
+            // Inline details for filled indicator are rendered immediately without opening modal
+            ->assertSee('Seminar Nasional AI')
+            ->assertSee('Workshop Kurikulum OBE')
+            ->assertSee('Mahasiswa Syariah')
+            ->assertSee('1.000')
+            ->assertSee('Terlaksana sesuai jadwal semester ganjil.')
+            ->assertSee('daftar-hadir-seminar.pdf')
+            ->assertViewHas('unitGroups', function ($groups) use ($dynamicIndicator, $unfilledIndicator): bool {
+                $items = $groups->first()['items'];
+                $filledItem = $items->firstWhere('indicator_id', $dynamicIndicator->id);
+                $emptyItem = $items->firstWhere('indicator_id', $unfilledIndicator->id);
+
+                return $filledItem['has_detail'] === true
+                    && count($filledItem['display_rows']) === 2
+                    && $emptyItem['has_detail'] === false;
+            })
+            // Search by specific row value narrows displayed rows to matching row only
+            ->set('search', 'Workshop Kurikulum')
+            ->assertSee('Workshop Kurikulum OBE')
+            ->assertSee('Menampilkan')
+            ->assertViewHas('unitGroups', function ($groups): bool {
+                $items = $groups->first()['items'] ?? collect();
+
+                return $items->count() === 1
+                    && count($items->first()['display_rows']) === 1
+                    && $items->first()['display_rows'][0]['values']['activity_name'] === 'Workshop Kurikulum OBE'
+                    && $items->first()['display_rows'][0]['_number'] === 2;
+            })
+            // Search by sub-detail name
+            ->set('search', 'Mahasiswa Syariah')
+            ->assertViewHas('unitGroups', function ($groups): bool {
+                $items = $groups->first()['items'] ?? collect();
+
+                return $items->count() === 1
+                    && count($items->first()['display_rows']) === 1
+                    && $items->first()['display_rows'][0]['values']['activity_name'] === 'Seminar Nasional AI';
+            })
+            // Search by formatted number
+            ->set('search', '1.500')
+            ->assertViewHas('unitGroups', fn ($groups): bool => ($groups->first()['items'] ?? collect())->count() === 1)
+            // Search by responsible person
+            ->set('search', 'Ahmad Fauzi')
+            ->assertViewHas('unitGroups', fn ($groups): bool => ($groups->first()['items'] ?? collect())->count() === 1)
+            // Search by explanation
+            ->set('search', 'semester ganjil')
+            ->assertViewHas('unitGroups', fn ($groups): bool => ($groups->first()['items'] ?? collect())->count() === 1)
+            // Search by attachment filename
+            ->set('search', 'daftar-hadir-seminar.pdf')
+            ->assertViewHas('unitGroups', fn ($groups): bool => ($groups->first()['items'] ?? collect())->count() === 1)
+            // Non-matching search yields empty groups
+            ->set('search', 'KataKunciTidakDitemukan')
+            ->assertViewHas('unitGroups', fn ($groups): bool => $groups->isEmpty())
+            ->assertSee('Tidak ada indikator yang sesuai dengan filter saat ini.');
     }
 }

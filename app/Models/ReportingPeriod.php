@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -43,6 +44,29 @@ class ReportingPeriod extends Model
     public function reports(): HasMany
     {
         return $this->hasMany(UnitReport::class, 'period_id');
+    }
+
+    public function scopeAccessibleBy(Builder $query, User $user): Builder
+    {
+        if ($user->isSuperAdmin() || in_array($user->role, [User::ROLE_UNIT, User::ROLE_PIMPINAN], true)) {
+            return $query;
+        }
+
+        if (! $user->isAdmin()) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereHas('cycle', fn (Builder $cycleQuery) => $cycleQuery->accessibleBy($user));
+    }
+
+    public function isAccessibleBy(User $user): bool
+    {
+        if ($user->isSuperAdmin() || in_array($user->role, [User::ROLE_UNIT, User::ROLE_PIMPINAN], true)) {
+            return true;
+        }
+
+        return $user->isAdmin()
+            && self::query()->whereKey($this->id)->accessibleBy($user)->exists();
     }
 
     private function monthLabel(): string

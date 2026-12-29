@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\IndicatorGroup;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -24,6 +25,11 @@ class IndicatorDataTable extends Component
 
     #[Locked]
     public ?int $editingId = null;
+
+    #[Locked]
+    public ?int $permissionGroupId = null;
+
+    public array $permittedAdminIds = [];
 
     public array $form = [
         'name' => '',
@@ -60,10 +66,49 @@ class IndicatorDataTable extends Component
     public function openEditModal(int $id): void
     {
         $record = IndicatorGroup::findOrFail($id);
+        abort_unless($record->isAccessibleBy(auth()->user()), 403);
         $this->editingId = $record->id;
         $this->form = ['name' => $record->name];
         $this->resetValidation();
         $this->dispatch('open-indicator-data-modal');
+    }
+
+    public function openPermissionModal(int $id): void
+    {
+        Gate::authorize('reporting-superadmin');
+        $group = IndicatorGroup::with('permittedUsers:id')->findOrFail($id);
+        $this->permissionGroupId = $group->id;
+        $this->permittedAdminIds = $group->permittedUsers
+            ->pluck('id')
+            ->map(fn ($adminId): string => (string) $adminId)
+            ->all();
+        $this->resetValidation();
+        $this->dispatch('open-indicator-data-permission-modal');
+    }
+
+    public function savePermissions(): void
+    {
+        Gate::authorize('reporting-superadmin');
+        abort_if($this->permissionGroupId === null, 404);
+
+        $validated = $this->validate([
+            'permittedAdminIds' => ['array', 'max:200'],
+            'permittedAdminIds.*' => [
+                'integer',
+                'distinct',
+                Rule::exists('users', 'id')->where('role', User::ROLE_ADMIN),
+            ],
+        ]);
+
+        DB::transaction(function () use ($validated): void {
+            $group = IndicatorGroup::lockForUpdate()->findOrFail($this->permissionGroupId);
+            $adminIds = array_map('intval', $validated['permittedAdminIds'] ?? []);
+            $group->permittedUsers()->syncWithPivotValues($adminIds, ['granted_by' => auth()->id()]);
+        });
+
+        session()->flash('success', 'Izin akses admin untuk indikator data berhasil disimpan.');
+        $this->dispatch('close-indicator-data-permission-modal');
+        $this->reset(['permissionGroupId', 'permittedAdminIds']);
     }
 
     public function save(): void
@@ -81,9 +126,12 @@ class IndicatorDataTable extends Component
         ])['form'];
 
         DB::transaction(function () use ($data): void {
-            $record = $this->editingId
-                ? IndicatorGroup::lockForUpdate()->findOrFail($this->editingId)
-                : new IndicatorGroup(['created_by' => auth()->id()]);
+            if ($this->editingId) {
+                $record = IndicatorGroup::lockForUpdate()->findOrFail($this->editingId);
+                abort_unless($record->isAccessibleBy(auth()->user()), 403);
+            } else {
+                $record = new IndicatorGroup(['created_by' => auth()->id()]);
+            }
 
             $record->fill(['name' => trim($data['name'])])->save();
         });
@@ -99,6 +147,7 @@ class IndicatorDataTable extends Component
 
         DB::transaction(function () use ($id): void {
             $record = IndicatorGroup::lockForUpdate()->findOrFail($id);
+            abort_unless($record->isAccessibleBy(auth()->user()), 403);
 
             if ($record->categories()->exists()) {
                 throw ValidationException::withMessages([
@@ -115,12 +164,23 @@ class IndicatorDataTable extends Component
     public function render(): View
     {
         $search = trim($this->search);
+        $user = auth()->user();
         $records = IndicatorGroup::query()
-            ->withCount('categories')
+            ->accessibleBy($user)
+            ->with('creator:id,name,role')
+            ->withCount(['categories', 'permittedUsers'])
             ->when($search !== '', fn ($query) => $query->where('name', 'like', '%'.$search.'%'))
             ->orderBy('name')
             ->paginate(in_array($this->perPage, [5, 10, 25], true) ? $this->perPage : 10);
 
-        return view('livewire.indicator-data-table', ['records' => $records]);
+        return view('livewire.indicator-data-table', [
+            'records' => $records,
+            'adminUsers' => $user->isSuperAdmin()
+                ? User::where('role', User::ROLE_ADMIN)->orderBy('name')->get(['id', 'name', 'email', 'active'])
+                : collect(),
+            'permissionGroup' => $this->permissionGroupId
+                ? IndicatorGroup::with('creator:id,name,role')->find($this->permissionGroupId)
+                : null,
+        ]);
     }
 }

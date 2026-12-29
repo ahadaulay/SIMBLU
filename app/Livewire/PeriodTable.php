@@ -77,6 +77,7 @@ class PeriodTable extends Component
     public function openEditModal(int $id): void
     {
         $record = ReportingPeriod::findOrFail($id);
+        abort_unless($record->isAccessibleBy(auth()->user()), 403);
         $this->editingId = $record->id;
         $this->form = $record->only([
             'year',
@@ -114,9 +115,13 @@ class PeriodTable extends Component
 
         DB::transaction(function () use ($validated): void {
             $data = $validated['form'];
-            $record = $this->editingId
-                ? ReportingPeriod::lockForUpdate()->findOrFail($this->editingId)
-                : new ReportingPeriod;
+            if ($this->editingId) {
+                $record = ReportingPeriod::lockForUpdate()->findOrFail($this->editingId);
+                abort_unless($record->isAccessibleBy(auth()->user()), 403);
+            } else {
+                Gate::authorize('reporting-superadmin');
+                $record = new ReportingPeriod;
+            }
 
             if ($record->exists) {
                 $periodChanged = $record->year != $data['year']
@@ -158,7 +163,9 @@ class PeriodTable extends Component
 
     public function render(): View
     {
-        $records = ReportingPeriod::query()->when(trim($this->search) !== '', fn ($q) => $q->where('year', 'like', '%'.trim($this->search).'%'))
+        $records = ReportingPeriod::query()
+            ->accessibleBy(auth()->user())
+            ->when(trim($this->search) !== '', fn ($q) => $q->where('year', 'like', '%'.trim($this->search).'%'))
             ->orderBy(in_array($this->sortField, ['year', 'created_at']) ? $this->sortField : 'year', $this->sortDirection === 'desc' ? 'desc' : 'asc')
             ->paginate(in_array($this->perPage, [5, 10, 25]) ? $this->perPage : 10);
 

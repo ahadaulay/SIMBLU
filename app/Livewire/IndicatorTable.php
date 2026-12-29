@@ -55,7 +55,12 @@ class IndicatorTable extends Component
     public function mount(): void
     {
         $categoryId = request()->integer('category');
-        $this->categoryId = IndicatorCategory::whereKey($categoryId)->exists() ? $categoryId : null;
+        $this->categoryId = IndicatorCategory::query()
+            ->accessibleBy(auth()->user())
+            ->whereKey($categoryId)
+            ->exists()
+            ? $categoryId
+            : null;
         $this->createOnLoad = $this->categoryId !== null && request()->boolean('create');
     }
 
@@ -107,6 +112,7 @@ class IndicatorTable extends Component
     public function openEditModal(int $id): void
     {
         $indicator = Indicator::findOrFail($id);
+        abort_unless(Indicator::query()->accessibleBy(auth()->user())->whereKey($indicator->id)->exists(), 403);
         $this->editingId = $id;
         $this->editingVersion = $indicator->version;
         $this->form = $indicator->only(array_keys($this->form));
@@ -172,10 +178,19 @@ class IndicatorTable extends Component
         ])['form'];
         $data['satudata_topic'] = ($data['satudata_topic'] ?? '') !== '' ? $data['satudata_topic'] : null;
         $data['satudata_keywords'] = trim((string) ($data['satudata_keywords'] ?? '')) ?: null;
+        abort_unless(
+            IndicatorCategory::query()->accessibleBy(auth()->user())->whereKey($data['category_id'])->exists(),
+            403
+        );
         $calculator->validateDefinition($this->fields, $this->items, $data['form_type'], $data['result_field'], $data['aggregation'], $data['denominator_field'] ?: null);
         $versionBumped = false;
         DB::transaction(function () use ($data, &$versionBumped): void {
-            $indicator = $this->editingId ? Indicator::lockForUpdate()->findOrFail($this->editingId) : new Indicator;
+            if ($this->editingId) {
+                $indicator = Indicator::lockForUpdate()->findOrFail($this->editingId);
+                abort_unless(Indicator::query()->accessibleBy(auth()->user())->whereKey($indicator->id)->exists(), 403);
+            } else {
+                $indicator = new Indicator;
+            }
             if ($indicator->exists && $indicator->version !== $this->editingVersion) {
                 throw ValidationException::withMessages(['form.name' => 'Formulir diubah admin lain. Muat ulang sebelum menyimpan.']);
             }
@@ -219,11 +234,15 @@ class IndicatorTable extends Component
 
     public function render(): View
     {
-        $selectedCategory = $this->categoryId ? IndicatorCategory::find($this->categoryId) : null;
+        $user = auth()->user();
+        $selectedCategory = $this->categoryId
+            ? IndicatorCategory::query()->accessibleBy($user)->find($this->categoryId)
+            : null;
         $search = trim($this->search);
 
         return view('livewire.indicator-table', [
             'records' => Indicator::with('category')
+                ->accessibleBy($user)
                 ->when($this->categoryId, fn ($query) => $query->where('category_id', $this->categoryId))
                 ->when($this->topicFilter !== '', fn ($query) => $query->where('satudata_topic', $this->topicFilter))
                 ->when($search !== '', fn ($q) => $q->where(fn ($inner) => $inner
@@ -233,6 +252,7 @@ class IndicatorTable extends Component
                 ->orderBy('name', $this->sortDirection === 'desc' ? 'desc' : 'asc')
                 ->paginate(in_array($this->perPage, [5, 10, 25]) ? $this->perPage : 10),
             'categories' => IndicatorCategory::with('group')
+                ->accessibleBy($user)
                 ->when($selectedCategory, fn ($query) => $query->where('group_id', $selectedCategory->group_id))
                 ->orderBy('name')
                 ->get(),

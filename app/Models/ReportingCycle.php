@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -31,6 +32,25 @@ class ReportingCycle extends Model
     public function periods(): HasMany
     {
         return $this->hasMany(ReportingPeriod::class, 'cycle_id');
+    }
+
+    public function scopeAccessibleBy(Builder $query, User $user): Builder
+    {
+        if ($user->isSuperAdmin()) {
+            return $query;
+        }
+
+        if (! $user->isAdmin()) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where(function (Builder $inner) use ($user): void {
+            $inner->whereHas('collection', fn (Builder $collectionQuery) => $collectionQuery->accessibleBy($user))
+                ->orWhere(function (Builder $legacy) use ($user): void {
+                    $legacy->whereNull('collection_id')
+                        ->where('reporting_cycles.created_by', $user->id);
+                });
+        });
     }
 
     public function getFrequencyLabelAttribute(): string

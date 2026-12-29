@@ -65,7 +65,18 @@
                     @forelse($records as $record)
                         <tr wire:key="collection-{{ $record->id }}">
                             <td>{{ $records->firstItem() + $loop->index }}</td>
-                            <td><strong>{{ $record->name }}</strong></td>
+                            <td>
+                                <strong>{{ $record->name }}</strong>
+                                @can('reporting-superadmin')
+                                    @if($record->creator)
+                                        <small class="d-block text-muted">Pembuat: {{ $record->creator->name }}</small>
+                                    @endif
+                                @else
+                                    <small class="d-block text-muted">
+                                        {{ (int) $record->created_by === (int) auth()->id() ? 'Dibuat oleh Anda' : 'Diberi izin oleh Superadmin' }}
+                                    </small>
+                                @endcan
+                            </td>
                             <td>{{ $record->cycles_count }} tahun</td>
                             <td>
                                 <div class="d-flex flex-wrap gap-2">
@@ -73,6 +84,12 @@
                                         <i class="ti ti-calendar-event me-1"></i>
                                         Detail
                                     </button>
+                                    @can('reporting-superadmin')
+                                        <button class="btn btn-sm btn-outline-secondary" type="button" wire:click="openPermissionModal({{ $record->id }})">
+                                            <i class="ti ti-user-check me-1"></i>
+                                            Izin Admin{{ $record->permitted_users_count ? ' ('.$record->permitted_users_count.')' : '' }}
+                                        </button>
+                                    @endcan
                                     <button class="btn btn-sm btn-outline-primary" wire:click="openEditModal({{ $record->id }})">
                                         Ubah
                                     </button>
@@ -142,11 +159,76 @@
         </div>
     </div>
 
+    @can('reporting-superadmin')
+        <div class="modal fade" id="collectionPermissionModal" tabindex="-1" aria-labelledby="collectionPermissionTitle" data-bs-backdrop="static" data-bs-keyboard="false" wire:ignore.self>
+            <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <div>
+                            <h5 class="modal-title mb-1" id="collectionPermissionTitle">Izin Admin · Pengumpulan Data</h5>
+                            @if($permissionCollection)
+                                <small class="text-muted">{{ $permissionCollection->name }}</small>
+                            @endif
+                        </div>
+                        <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <form wire:submit="savePermissions">
+                        <div class="modal-body">
+                            @if($permissionCollection?->creator && $permissionCollection->creator->role === \App\Models\User::ROLE_ADMIN)
+                                <div class="alert alert-info py-2 small">
+                                    Pembuat data (<strong>{{ $permissionCollection->creator->name }}</strong>) otomatis memiliki akses penuh pada pengumpulan data ini.
+                                </div>
+                            @endif
+                            <p class="small text-muted mb-2">
+                                Pilih akun role <strong>Admin</strong> yang diizinkan mengelola periode tahun, penugasan, impor, verifikasi laporan, dan rekap pada data ini:
+                            </p>
+                            @forelse($adminUsers as $adminUser)
+                                <label class="border rounded p-2 mb-2 d-flex align-items-center gap-2" for="perm-col-admin-{{ $adminUser->id }}">
+                                    <input
+                                        id="perm-col-admin-{{ $adminUser->id }}"
+                                        class="form-check-input mt-0"
+                                        type="checkbox"
+                                        value="{{ $adminUser->id }}"
+                                        wire:model="permittedAdminIds"
+                                    >
+                                    <span>
+                                        <strong class="d-block">{{ $adminUser->name }}{{ !$adminUser->active ? ' (Nonaktif)' : '' }}</strong>
+                                        <small class="text-muted">{{ $adminUser->email }}</small>
+                                    </span>
+                                </label>
+                            @empty
+                                <p class="text-muted small mb-0">Belum ada akun dengan role Admin. Buat akun Admin di menu Kelola User terlebih dahulu.</p>
+                            @endforelse
+                            @error('permittedAdminIds')
+                                <div class="text-danger small mt-1">{{ $message }}</div>
+                            @enderror
+                            @error('permittedAdminIds.*')
+                                <div class="text-danger small mt-1">{{ $message }}</div>
+                            @enderror
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                            <button class="btn btn-primary" type="submit" wire:loading.attr="disabled">Simpan Izin</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endcan
+
     @script
         <script>
             $wire.on('open-collection-modal', () => bootstrap.Modal.getOrCreateInstance(document.getElementById('collectionModal')).show());
             $wire.on('close-collection-modal', () => bootstrap.Modal.getOrCreateInstance(document.getElementById('collectionModal')).hide());
             $wire.on('open-collection-detail-modal', () => bootstrap.Modal.getOrCreateInstance(document.getElementById('collectionDetailModal')).show());
+            $wire.on('open-collection-permission-modal', () => {
+                const modal = document.getElementById('collectionPermissionModal');
+                if (modal) bootstrap.Modal.getOrCreateInstance(modal).show();
+            });
+            $wire.on('close-collection-permission-modal', () => {
+                const modal = document.getElementById('collectionPermissionModal');
+                if (modal) bootstrap.Modal.getOrCreateInstance(modal).hide();
+            });
         </script>
     @endscript
 </div>

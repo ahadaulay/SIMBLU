@@ -61,7 +61,12 @@ class AssignmentTable extends Component
     public function mount(): void
     {
         $periodId = request()->integer('period');
-        $this->periodId = ReportingPeriod::whereKey($periodId)->exists() ? $periodId : null;
+        $this->periodId = ReportingPeriod::query()
+            ->accessibleBy(auth()->user())
+            ->whereKey($periodId)
+            ->exists()
+            ? $periodId
+            : null;
         $this->createOnLoad = $this->periodId !== null && request()->boolean('create');
     }
 
@@ -104,6 +109,7 @@ class AssignmentTable extends Component
 
     public function openDetail(int $periodId, int $unitId): void
     {
+        abort_unless(ReportingPeriod::findOrFail($periodId)->isAccessibleBy(auth()->user()), 403);
         IndicatorAssignment::query()
             ->where('period_id', $periodId)
             ->where('unit_id', $unitId)
@@ -122,10 +128,18 @@ class AssignmentTable extends Component
 
     public function editIndicator(int $id): void
     {
+        abort_unless(
+            $this->detailPeriodId && ReportingPeriod::findOrFail($this->detailPeriodId)->isAccessibleBy(auth()->user()),
+            403
+        );
         $record = IndicatorAssignment::query()
             ->where('period_id', $this->detailPeriodId)
             ->where('unit_id', $this->detailUnitId)
             ->findOrFail($id);
+        abort_unless(
+            Indicator::query()->accessibleBy(auth()->user())->whereKey($record->indicator_id)->exists(),
+            403
+        );
 
         $this->editingId = $record->id;
         $this->form = $record->only(array_keys($this->form));
@@ -152,11 +166,16 @@ class AssignmentTable extends Component
 
         $closeModal = DB::transaction(function () use ($id): bool {
             $period = ReportingPeriod::lockForUpdate()->findOrFail($this->detailPeriodId);
+            abort_unless($period->isAccessibleBy(auth()->user()), 403);
             $assignment = IndicatorAssignment::query()
                 ->where('period_id', $period->id)
                 ->where('unit_id', $this->detailUnitId)
                 ->lockForUpdate()
                 ->findOrFail($id);
+            abort_unless(
+                Indicator::query()->accessibleBy(auth()->user())->whereKey($assignment->indicator_id)->exists(),
+                403
+            );
             $reportExists = UnitReport::query()
                 ->where('period_id', $period->id)
                 ->where('unit_id', $this->detailUnitId)
@@ -219,6 +238,11 @@ class AssignmentTable extends Component
     public function openEditModal(int $id): void
     {
         $record = IndicatorAssignment::findOrFail($id);
+        abort_unless(ReportingPeriod::findOrFail($record->period_id)->isAccessibleBy(auth()->user()), 403);
+        abort_unless(
+            Indicator::query()->accessibleBy(auth()->user())->whereKey($record->indicator_id)->exists(),
+            403
+        );
         $this->editingId = $id;
         $this->form = $record->only(array_keys($this->form));
         $this->indicatorGroupId = (string) ($record->indicator?->category?->group_id ?? '');
@@ -264,10 +288,20 @@ class AssignmentTable extends Component
         ], [
             'indicatorGroupId' => 'indikator data',
         ])['form'];
-        DB::transaction(function () use ($data): void {
-            $record = $this->editingId
-                ? IndicatorAssignment::findOrFail($this->editingId)
-                : new IndicatorAssignment;
+
+        $user = auth()->user();
+        abort_unless(IndicatorGroup::findOrFail($groupId)->isAccessibleBy($user), 403);
+        abort_unless(ReportingPeriod::findOrFail($data['period_id'])->isAccessibleBy($user), 403);
+        abort_unless(Indicator::query()->accessibleBy($user)->whereKey($data['indicator_id'])->exists(), 403);
+
+        DB::transaction(function () use ($data, $user): void {
+            if ($this->editingId) {
+                $record = IndicatorAssignment::findOrFail($this->editingId);
+                abort_unless(ReportingPeriod::findOrFail($record->period_id)->isAccessibleBy($user), 403);
+                abort_unless(Indicator::query()->accessibleBy($user)->whereKey($record->indicator_id)->exists(), 403);
+            } else {
+                $record = new IndicatorAssignment;
+            }
 
             // Kunci pasangan periode-unit secara berurutan untuk mencegah konflik transaksi.
             $pairs = [[$data['period_id'], $data['unit_id']]];
@@ -308,11 +342,20 @@ class AssignmentTable extends Component
 
     public function render(): View
     {
+        $user = auth()->user();
+
         return view('livewire.assignment-group-table', [
             'records' => IndicatorAssignment::query()
                 ->select(['period_id', 'unit_id'])
                 ->selectRaw('COUNT(*) as indicators_count')
                 ->with(['period', 'unit'])
+                ->when(
+                    $user->isAdmin(),
+                    fn ($query) => $query->whereIn(
+                        'period_id',
+                        ReportingPeriod::query()->accessibleBy($user)->select('id')
+                    )
+                )
                 ->when($this->periodId, fn ($query) => $query->where('period_id', $this->periodId))
                 ->whereHas(
                     'unit',
@@ -321,15 +364,21 @@ class AssignmentTable extends Component
                 ->groupBy(['period_id', 'unit_id'])
                 ->orderByRaw('MAX(created_at) DESC')
                 ->paginate(10),
-            'periods' => ReportingPeriod::orderByDesc('year')
+            'periods' => ReportingPeriod::query()
+                ->accessibleBy($user)
+                ->orderByDesc('year')
                 ->orderByDesc('quarter')
                 ->get(),
             'units' => Unit::where('active', true)
                 ->orderBy('name')
                 ->get(),
-            'indicatorGroups' => IndicatorGroup::orderBy('name')->get(['id', 'name']),
+            'indicatorGroups' => IndicatorGroup::query()
+                ->accessibleBy($user)
+                ->orderBy('name')
+                ->get(['id', 'name']),
             'indicators' => is_numeric($this->indicatorGroupId)
                 ? Indicator::with('category')
+                    ->accessibleBy($user)
                     ->where('active', true)
                     ->whereHas(
                         'category',
@@ -338,7 +387,7 @@ class AssignmentTable extends Component
                     ->orderBy('name')
                     ->get()
                 : collect(),
-            'selectedPeriod' => $this->periodId ? ReportingPeriod::find($this->periodId) : null,
+            'selectedPeriod' => $this->periodId ? ReportingPeriod::query()->accessibleBy($user)->find($this->periodId) : null,
             'detailPeriod' => $this->detailPeriodId ? ReportingPeriod::find($this->detailPeriodId) : null,
             'detailReportStatus' => $this->detailMode
                 ? UnitReport::where('period_id', $this->detailPeriodId)->where('unit_id', $this->detailUnitId)->value('status')

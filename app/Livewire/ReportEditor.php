@@ -292,6 +292,7 @@ class ReportEditor extends Component
         $this->validate(['note' => ['required', 'string', 'max:10000']]);
         DB::transaction(function () use ($workflow): void {
             $report = $workflow->locked($this->reportId, $this->version);
+            Gate::authorize('reporting-view', $report);
             abort_unless($report->status === 'SUBMITTED' && $report->period->status !== 'LOCKED', 403);
             if ($this->noteEntryId) {
                 $report->entries()->findOrFail($this->noteEntryId);
@@ -309,6 +310,7 @@ class ReportEditor extends Component
         Gate::authorize('reporting-admin');
         DB::transaction(function () use ($id, $workflow): void {
             $report = $workflow->locked($this->reportId, $this->version);
+            Gate::authorize('reporting-view', $report);
             abort_unless(in_array($report->status, ['SUBMITTED', 'REVISION']) && $report->period->status !== 'LOCKED', 403);
             $report->notes()->findOrFail($id)->update(['resolved_at' => now()]);
             $report->increment('version');

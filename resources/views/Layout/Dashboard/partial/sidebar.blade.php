@@ -28,14 +28,20 @@
 
                 @can('reporting-admin')
                     @php
+                        $masterItems = [];
+
+                        if (auth()->user()->can('reporting-superadmin')) {
+                            $masterItems[] = ['units.*', 'units.index', 'ti-hierarchy-3', 'Unit Kerja'];
+                            $masterItems[] = ['users.*', 'users.index', 'ti-users', 'Kelola User'];
+                        }
+
+                        $masterItems[] = [['categories.*', 'indicators.*', 'metrics.*'], 'categories.index', 'ti-category-2', 'Indikator'];
+                        $masterItems[] = [['periods.*', 'assignments.*'], 'periods.index', 'ti-database', 'Pengumpulan Data'];
+
                         $sidebarSections = [
                             [
                                 'label' => 'MASTER SATUDATA',
-                                'items' => [
-                                    [['units.*', 'users.*'], 'units.index', 'ti-hierarchy-3', 'Unit Kerja'],
-                                    [['categories.*', 'indicators.*', 'metrics.*'], 'categories.index', 'ti-category-2', 'Indikator'],
-                                    [['periods.*', 'assignments.*'], 'periods.index', 'ti-database', 'Pengumpulan Data'],
-                                ],
+                                'items' => $masterItems,
                             ],
                             [
                                 'label' => 'PELAPORAN KINERJA',

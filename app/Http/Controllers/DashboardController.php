@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -9,7 +10,7 @@ class DashboardController extends Controller
 {
     public function index(): View|RedirectResponse
     {
-        if (auth()->user()->hasReportingRole(['ADMIN', 'UNIT', 'PIMPINAN'])) {
+        if (auth()->user()->hasReportingRole(User::ROLES)) {
             return view('Admin.ReportingDashboard.index');
         }
 

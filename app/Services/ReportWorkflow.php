@@ -96,6 +96,7 @@ class ReportWorkflow
 
         return DB::transaction(function () use ($periodId, $unitId, $assignmentId, $confirmation): ?array {
             $period = ReportingPeriod::lockForUpdate()->findOrFail($periodId);
+            abort_unless($period->isAccessibleBy(auth()->user()), 403);
             $assignment = IndicatorAssignment::with('indicator.category')
                 ->where('period_id', $periodId)->where('unit_id', $unitId)
                 ->lockForUpdate()->find($assignmentId);
@@ -104,6 +105,10 @@ class ReportWorkflow
                     'updateIndicator' => 'Indikator tidak ditemukan pada penugasan unit dan periode ini.',
                 ]);
             }
+            abort_unless(
+                Indicator::query()->accessibleBy(auth()->user())->whereKey($assignment->indicator_id)->exists(),
+                403
+            );
 
             $report = UnitReport::where('period_id', $periodId)->where('unit_id', $unitId)->lockForUpdate()->first();
 
@@ -270,6 +275,11 @@ class ReportWorkflow
 
         return DB::transaction(function () use ($periodId, $unitId, $indicatorId, $rows, $source): UnitReport {
             $period = ReportingPeriod::lockForUpdate()->findOrFail($periodId);
+            abort_unless($period->isAccessibleBy(auth()->user()), 403);
+            abort_unless(
+                Indicator::query()->accessibleBy(auth()->user())->whereKey($indicatorId)->exists(),
+                403
+            );
             abort_unless($period->status === 'OPEN', 403, 'Buka periode sebelum mengimpor data.');
             $report = UnitReport::where('period_id', $periodId)
                 ->where('unit_id', $unitId)
@@ -575,6 +585,7 @@ class ReportWorkflow
 
         return DB::transaction(function () use ($id, $version, $action, $note): UnitReport {
             $report = $this->locked($id, $version);
+            Gate::authorize('reporting-view', $report);
             abort_if($report->period->status === 'LOCKED', 403, 'Buka periode terlebih dahulu.');
             $from = $report->status;
             $isAllowedTransition = $from === 'SUBMITTED'
@@ -625,6 +636,7 @@ class ReportWorkflow
 
         $report = DB::transaction(function () use ($id, $version, &$attachmentPaths): UnitReport {
             $report = $this->locked($id, $version);
+            Gate::authorize('reporting-view', $report);
             abort_if($report->period->status === 'LOCKED', 403, 'Buka periode terlebih dahulu sebelum mereset laporan.');
             abort_unless(
                 in_array($report->status, ['SUBMITTED', 'VERIFIED'], true),

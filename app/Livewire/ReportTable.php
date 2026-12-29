@@ -45,8 +45,13 @@ class ReportTable extends Component
 
     public function render(): View
     {
+        $user = auth()->user();
         $baseQuery = UnitReport::with(['period', 'unit', 'entries.sourceEntry', 'attachments'])
-            ->when(auth()->user()->role === 'UNIT', fn ($q) => $q->where('unit_id', auth()->user()->unit_id))
+            ->when($user->role === 'UNIT', fn ($q) => $q->where('unit_id', $user->unit_id))
+            ->when(
+                $user->isAdmin(),
+                fn ($q) => $q->whereIn('period_id', ReportingPeriod::query()->accessibleBy($user)->select('id'))
+            )
             ->when($this->periodId !== '', fn ($q) => $q->where('period_id', $this->periodId))
             ->when($this->status !== '', fn ($q) => $q->where('status', $this->status))
             ->whereHas('unit', fn ($q) => $q->where('name', 'like', '%'.trim($this->search).'%'));
@@ -64,7 +69,7 @@ class ReportTable extends Component
         return view('livewire.report-table', [
             'draftRecords' => $draftRecords,
             'records' => $records,
-            'periods' => ReportingPeriod::orderByDesc('year')->orderByDesc('quarter')->get(),
+            'periods' => ReportingPeriod::query()->accessibleBy($user)->orderByDesc('year')->orderByDesc('quarter')->get(),
             'pendingPeriods' => $this->pendingPeriods(),
             'workflow' => app(ReportWorkflow::class),
         ]);

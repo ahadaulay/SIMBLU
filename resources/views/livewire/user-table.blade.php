@@ -5,7 +5,7 @@
     <section class="card building-table-card">
         <div class="building-table-heading">
             <div>
-                <h5 class="mb-1">{{ $selectedUnit ? 'Akun '.$selectedUnit->name : 'Pengguna' }}</h5>
+                <h5 class="mb-1">{{ $selectedUnit ? 'Akun '.$selectedUnit->name : 'Kelola User' }}</h5>
 
                 @if($selectedUnit)
                     <a class="small" href="{{ route('units.index') }}">
@@ -18,7 +18,14 @@
         </div>
         <div class="building-toolbar">
             <label class="visually-hidden" for="user-search">Cari Pengguna</label>
-            <input id="user-search" type="search" class="form-control" placeholder="Cari..." wire:model.live.debounce.300ms="search">
+            <input id="user-search" type="search" class="form-control" placeholder="Cari nama, username, atau email..." wire:model.live.debounce.300ms="search">
+            <label class="visually-hidden" for="user-role-filter">Filter Role</label>
+            <select id="user-role-filter" class="form-select w-auto" wire:model.live="roleFilter">
+                <option value="">Semua role</option>
+                @foreach(\App\Models\User::ROLE_LABELS as $roleValue => $roleLabel)
+                    <option value="{{ $roleValue }}">{{ $roleLabel }}</option>
+                @endforeach
+            </select>
             <label for="user-per-page">Tampilkan</label>
             <select id="user-per-page" class="form-select w-auto" wire:model.live="perPage">
                 <option>5</option>
@@ -43,8 +50,13 @@
                     @forelse($records as $record)
                         <tr wire:key="user-{{ $record->id }}">
                             <td>{{ $records->firstItem() + $loop->index }}</td>
-                            <td>{{ $record->name }}</td>
-                            <td>{{ $record->role ?? 'Belum ditetapkan' }} / {{ $record->email }}</td>
+                            <td>
+                                <div>{{ $record->name }}</div>
+                                @if($record->unit)
+                                    <small class="text-muted">{{ $record->unit->name }}</small>
+                                @endif
+                            </td>
+                            <td>{{ \App\Models\User::ROLE_LABELS[$record->role] ?? ($record->role ?? 'Belum ditetapkan') }} / {{ $record->email }}</td>
                             <td>{{ $record->active ? 'Aktif' : 'Nonaktif' }}</td>
                             <td>
                                 <button class="btn btn-sm btn-outline-primary" wire:click="openEditModal({{ $record->id }})">Ubah</button>
@@ -101,9 +113,9 @@
                         <div class="mb-3">
                             <label class="form-label" for="user-role">Role</label>
                             <select id="user-role" class="form-select" wire:model="form.role">
-                                <option value="ADMIN">Admin</option>
-                                <option value="UNIT">Unit</option>
-                                <option value="PIMPINAN">Pimpinan</option>
+                                @foreach(\App\Models\User::ROLE_LABELS as $roleValue => $roleLabel)
+                                    <option value="{{ $roleValue }}">{{ $roleLabel }}</option>
+                                @endforeach
                             </select>
                             @error('form.role')
                                 <div class="text-danger">{{ $message }}</div>

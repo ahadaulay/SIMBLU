@@ -22,6 +22,8 @@ class UserTable extends Component
 
     public string $search = '';
 
+    public string $roleFilter = '';
+
     public int $perPage = 10;
 
     public string $sortField = 'name';
@@ -57,10 +59,15 @@ class UserTable extends Component
 
     public function boot(): void
     {
-        Gate::authorize('reporting-admin');
+        Gate::authorize('reporting-superadmin');
     }
 
     public function updatingSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingRoleFilter(): void
     {
         $this->resetPage();
     }
@@ -129,7 +136,7 @@ class UserTable extends Component
 
     public function save(): void
     {
-        Gate::authorize('reporting-admin');
+        Gate::authorize('reporting-superadmin');
         $validated = $this->validate([
             'form.name' => ['required', 'string', 'max:150'],
             'form.username' => [
@@ -150,10 +157,10 @@ class UserTable extends Component
             ],
             'form.role' => [
                 'required',
-                Rule::in(['ADMIN', 'UNIT', 'PIMPINAN']),
+                Rule::in(User::ROLES),
             ],
             'form.unit_id' => [
-                Rule::requiredIf(($this->form['role'] ?? '') === 'UNIT'),
+                Rule::requiredIf(($this->form['role'] ?? '') === User::ROLE_UNIT),
                 'nullable',
                 Rule::exists('units', 'id')->where('active', true),
             ],
@@ -171,14 +178,14 @@ class UserTable extends Component
                 unset($data['password']);
             }
 
-            if ($data['role'] !== 'UNIT') {
+            if ($data['role'] !== User::ROLE_UNIT) {
                 $data['unit_id'] = null;
             }
 
-            // Admin yang sedang masuk tidak boleh mencabut akses administrasinya sendiri.
-            if ($record->id === auth()->id() && (! $data['active'] || $data['role'] !== 'ADMIN')) {
+            // Superadmin yang sedang masuk tidak boleh mencabut akses superadminnya sendiri.
+            if ($record->id === auth()->id() && (! $data['active'] || $data['role'] !== User::ROLE_SUPERADMIN)) {
                 throw ValidationException::withMessages([
-                    'form.role' => 'Akun admin sendiri harus tetap aktif sebagai admin.',
+                    'form.role' => 'Akun superadmin sendiri harus tetap aktif sebagai superadmin.',
                 ]);
             }
 
@@ -193,6 +200,7 @@ class UserTable extends Component
     public function render(): View
     {
         $search = trim($this->search);
+        $roleFilter = in_array($this->roleFilter, User::ROLES, true) ? $this->roleFilter : '';
         $sortField = in_array($this->sortField, ['name', 'created_at'], true)
             ? $this->sortField
             : 'name';
@@ -202,10 +210,15 @@ class UserTable extends Component
             : 10;
 
         $records = User::query()
+            ->with('unit:id,name')
             ->when($this->unitId, fn ($query) => $query->where('unit_id', $this->unitId))
+            ->when($roleFilter !== '', fn ($query) => $query->where('role', $roleFilter))
             ->when(
                 $search !== '',
-                fn ($query) => $query->where('name', 'like', '%'.$search.'%')
+                fn ($query) => $query->where(fn ($inner) => $inner
+                    ->where('name', 'like', '%'.$search.'%')
+                    ->orWhere('email', 'like', '%'.$search.'%')
+                    ->orWhere('username', 'like', '%'.$search.'%'))
             )
             ->orderBy($sortField, $sortDirection)
             ->paginate($perPage);

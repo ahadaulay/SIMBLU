@@ -82,6 +82,8 @@ class ImportTable extends Component
         $this->previewRows = [];
         $this->previewHash = '';
         $this->validate(['file' => ['required', 'file', 'mimes:xlsx', 'max:10240'], 'periodId' => ['required', 'exists:reporting_periods,id'], 'unitId' => ['required', 'exists:units,id'], 'indicatorId' => ['required', 'exists:indicators,id'], 'sheetName' => ['required', 'string', 'max:100'], 'firstRow' => ['required', 'integer', 'between:1,100000'], 'lastRow' => ['required', 'integer', 'gte:firstRow', 'between:1,100000'], 'labelColumn' => ['required', 'regex:/^[A-Z]{1,3}$/'], 'columns' => ['required', 'array'], 'columns.*' => ['nullable', 'regex:/^[A-Z]{1,3}$/']]);
+        abort_unless(ReportingPeriod::findOrFail((int) $this->periodId)->isAccessibleBy(auth()->user()), 403);
+        abort_unless(Indicator::query()->accessibleBy(auth()->user())->whereKey((int) $this->indicatorId)->exists(), 403);
         if ($this->lastRow - $this->firstRow >= 500) {
             $this->addError('lastRow', 'Maksimal 500 baris per impor.');
 
@@ -140,6 +142,16 @@ class ImportTable extends Component
 
     public function render(): View
     {
-        return view('livewire.import-table', ['periods' => ReportingPeriod::orderByDesc('year')->orderBy('quarter')->get(), 'units' => Unit::orderBy('name')->get(), 'indicators' => Indicator::orderBy('name')->get(), 'definition' => $this->indicatorId ? $this->definition() : null]);
+        $user = auth()->user();
+
+        return view('livewire.import-table', [
+            'periods' => ReportingPeriod::query()->accessibleBy($user)->orderByDesc('year')->orderBy('quarter')->get(),
+            'units' => Unit::orderBy('name')->get(),
+            'indicators' => Indicator::query()->accessibleBy($user)->orderBy('name')->get(),
+            'definition' => $this->indicatorId
+                && Indicator::query()->accessibleBy($user)->whereKey((int) $this->indicatorId)->exists()
+                ? $this->definition()
+                : null,
+        ]);
     }
 }

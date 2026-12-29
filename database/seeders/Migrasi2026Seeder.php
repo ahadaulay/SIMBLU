@@ -510,7 +510,7 @@ class Migrasi2026Seeder extends Seeder
                 continue;
             }
 
-            $userId = $data['user_role'] === 'ADMIN'
+            $userId = in_array($data['user_role'], ['SUPERADMIN', 'ADMIN'], true)
                 ? $admin->id
                 : ($responsibleUsers[$data['user_unit_code']] ?? $admin)->id;
 

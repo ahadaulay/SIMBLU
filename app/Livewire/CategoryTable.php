@@ -43,7 +43,9 @@ class CategoryTable extends Component
 
     public function mount(int $groupId): void
     {
-        $this->groupId = IndicatorGroup::findOrFail($groupId)->id;
+        $group = IndicatorGroup::findOrFail($groupId);
+        abort_unless($group->isAccessibleBy(auth()->user()), 403);
+        $this->groupId = $group->id;
     }
 
     public function boot(): void
@@ -84,6 +86,7 @@ class CategoryTable extends Component
 
     public function openEditModal(int $id): void
     {
+        abort_unless(IndicatorGroup::findOrFail($this->groupId)->isAccessibleBy(auth()->user()), 403);
         $record = $this->categories()->findOrFail($id);
         $this->editingId = $record->id;
         $this->form = $record->only(array_keys(['code' => '', 'name' => '', 'active' => true]));
@@ -96,6 +99,7 @@ class CategoryTable extends Component
     public function save(): void
     {
         Gate::authorize('reporting-admin');
+        abort_unless(IndicatorGroup::findOrFail($this->groupId)->isAccessibleBy(auth()->user()), 403);
         $validated = $this->validate([
             'form.code' => [
                 'required',
@@ -145,6 +149,8 @@ class CategoryTable extends Component
 
     private function categories(): Builder
     {
-        return IndicatorCategory::query()->where('group_id', $this->groupId);
+        return IndicatorCategory::query()
+            ->accessibleBy(auth()->user())
+            ->where('group_id', $this->groupId);
     }
 }

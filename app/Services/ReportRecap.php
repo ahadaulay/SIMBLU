@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Indicator;
 use App\Models\IndicatorAssignment;
 use App\Models\RecapMetric;
 use App\Models\ReportingPeriod;
@@ -25,8 +26,31 @@ class ReportRecap
             'grouping' => ['required', Rule::in(['PERIOD', 'YEAR', 'TOTAL'])],
             'metrics' => ['sometimes', 'array', 'max:100'], 'metrics.*' => ['integer', 'distinct', 'exists:recap_metrics,id'],
         ])->validate();
+        $user = auth()->user();
+        $allowedIndicatorIds = null;
+
+        if ($user->isAdmin()) {
+            abort_unless(
+                ReportingPeriod::query()->accessibleBy($user)->whereIn('id', $filters['periods'])->count() === count($filters['periods']),
+                403
+            );
+            if (! empty($filters['indicators'])) {
+                abort_unless(
+                    Indicator::query()->accessibleBy($user)->whereIn('id', $filters['indicators'])->count() === count($filters['indicators']),
+                    403
+                );
+            }
+            if (! empty($filters['metrics'])) {
+                abort_unless(
+                    RecapMetric::query()->accessibleBy($user)->whereIn('id', $filters['metrics'])->count() === count($filters['metrics']),
+                    403
+                );
+            }
+            $allowedIndicatorIds = Indicator::query()->accessibleBy($user)->pluck('id')->all();
+        }
+
         $metrics = empty($filters['metrics']) ? collect() : RecapMetric::whereIn('id', $filters['metrics'])->get();
-        $unitIds = auth()->user()->role === 'UNIT' ? [auth()->user()->unit_id] : $filters['units'];
+        $unitIds = $user->role === 'UNIT' ? [$user->unit_id] : $filters['units'];
         $periods = ReportingPeriod::with('cycle')->whereIn('id', $filters['periods'])->orderBy('year')->orderBy('quarter')->get();
         $reports = UnitReport::with(['period', 'unit', 'entries.sourceEntry'])->whereIn('period_id', $filters['periods'])->where('status', 'VERIFIED')->when($unitIds, fn ($q) => $q->whereIn('unit_id', $unitIds))->get();
         $previousPeriods = ReportingPeriod::where(function ($query) use ($periods): void {
@@ -81,6 +105,9 @@ class ReportRecap
             foreach ($entries as [$entry, $metric]) {
                 $hasValues = collect($entry->rows)->contains(fn ($row) => collect($row['values'])->contains(fn ($value) => $value !== null && $value !== ''));
                 if (! $entry->no_activity && ! $hasValues) {
+                    continue;
+                }
+                if ($allowedIndicatorIds !== null && ! in_array($entry->indicator_id, $allowedIndicatorIds, true)) {
                     continue;
                 }
                 if ($filters['indicators'] && ! in_array($entry->indicator_id, $filters['indicators'])) {
@@ -138,7 +165,7 @@ class ReportRecap
             unset($bucket['periodRows'], $bucket['previousRows']);
         }
         unset($bucket);
-        $assignments = IndicatorAssignment::with(['unit', 'period', 'indicator'])->whereIn('period_id', $filters['periods'])->when($unitIds, fn ($q) => $q->whereIn('unit_id', $unitIds))->when($filters['indicators'], fn ($q) => $q->whereIn('indicator_id', $filters['indicators']))->when($metrics->isNotEmpty(), fn ($q) => $q->whereIn('indicator_id', $metrics->pluck('indicator_id')))->get();
+        $assignments = IndicatorAssignment::with(['unit', 'period', 'indicator'])->whereIn('period_id', $filters['periods'])->when($unitIds, fn ($q) => $q->whereIn('unit_id', $unitIds))->when($allowedIndicatorIds !== null, fn ($q) => $q->whereIn('indicator_id', $allowedIndicatorIds))->when($filters['indicators'], fn ($q) => $q->whereIn('indicator_id', $filters['indicators']))->when($metrics->isNotEmpty(), fn ($q) => $q->whereIn('indicator_id', $metrics->pluck('indicator_id')))->get();
         $verifiedPairs = $reports->map(fn ($report) => $report->unit_id.':'.$report->period_id)->all();
         $missing = $assignments->reject(fn ($assignment) => in_array($assignment->unit_id.':'.$assignment->period_id, $verifiedPairs, true))->map(fn ($a) => ['unit' => $a->unit->name, 'period' => $a->period->label, 'indicator' => $a->definition['name'] ?? $a->indicator->name])->values()->all();
 

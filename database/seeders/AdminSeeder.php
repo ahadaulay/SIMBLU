@@ -25,7 +25,7 @@ class AdminSeeder extends Seeder
                 'name' => 'Super Admin',
                 'username' => 'superadmin',
                 'password' => $password,
-                'role' => 'ADMIN',
+                'role' => User::ROLE_SUPERADMIN,
                 'unit_id' => null,
                 'active' => true,
             ],

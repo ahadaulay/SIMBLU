@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -17,6 +18,15 @@ class RecapMetric extends Model
     public function indicator(): BelongsTo
     {
         return $this->belongsTo(Indicator::class);
+    }
+
+    public function scopeAccessibleBy(Builder $query, User $user): Builder
+    {
+        if ($user->isSuperAdmin() || $user->role === User::ROLE_PIMPINAN) {
+            return $query;
+        }
+
+        return $query->whereHas('indicator', fn (Builder $indicatorQuery) => $indicatorQuery->accessibleBy($user));
     }
 
     public function definition(array $source): array

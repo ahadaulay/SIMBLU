@@ -7,23 +7,31 @@ use Illuminate\Console\Command;
 
 class AssignReportingAdmin extends Command
 {
-    protected $signature = 'reporting:admin {email : Email akun yang akan menjadi admin SatuData}';
+    protected $signature = 'reporting:admin {email : Email akun yang akan ditetapkan} {--role=SUPERADMIN : Role tujuan (SUPERADMIN atau ADMIN)}';
 
-    protected $description = 'Assign the reporting administrator role to an existing account';
+    protected $description = 'Assign the reporting superadmin or admin role to an existing account';
 
     public function handle(): int
     {
+        $role = strtoupper((string) $this->option('role'));
+        if (! in_array($role, [User::ROLE_SUPERADMIN, User::ROLE_ADMIN], true)) {
+            $this->error('Role harus SUPERADMIN atau ADMIN.');
+
+            return self::FAILURE;
+        }
+
         $user = User::where('email', $this->argument('email'))->first();
         if (! $user) {
             $this->error('Akun tidak ditemukan.');
 
             return self::FAILURE;
         }
-        if (! $this->confirm('Tetapkan '.$user->email.' sebagai admin SatuData?')) {
+        $label = User::ROLE_LABELS[$role] ?? $role;
+        if (! $this->confirm('Tetapkan '.$user->email.' sebagai '.$label.' SatuData?')) {
             return self::FAILURE;
         }
-        $user->update(['role' => 'ADMIN', 'active' => true, 'unit_id' => null]);
-        $this->info('Admin SatuData berhasil ditetapkan.');
+        $user->update(['role' => $role, 'active' => true, 'unit_id' => null]);
+        $this->info($label.' SatuData berhasil ditetapkan.');
 
         return self::SUCCESS;
     }

@@ -50,9 +50,11 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/recaps/print', [RecapController::class, 'print'])->name('recaps.print');
         Route::get('/recap-exports/{export}', [RecapController::class, 'download'])->name('recaps.download');
     });
-    Route::middleware(Authorize::class.':reporting-admin')->group(function (): void {
+    Route::middleware(Authorize::class.':reporting-superadmin')->group(function (): void {
         Route::get('/units', [UnitController::class, 'index'])->name('units.index');
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
+    });
+    Route::middleware(Authorize::class.':reporting-admin')->group(function (): void {
         Route::get('/periods', [PeriodController::class, 'index'])->name('periods.index');
         Route::get('/periods/{period}', [PeriodController::class, 'show'])->name('periods.show');
         Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');

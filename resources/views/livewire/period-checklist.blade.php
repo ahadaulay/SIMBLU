@@ -1,4 +1,10 @@
 <div class="building-manager">
+    <style>
+        .building-manager .checklist-row-expanded > td {
+            border-bottom-width: 0;
+            padding-bottom: .35rem;
+        }
+    </style>
     @php
         $fillPercentage = $totalIndicators > 0
             ? (int) round(100 * $filledIndicators / $totalIndicators)
@@ -74,19 +80,19 @@
         <div class="building-table-heading">
             <div>
                 <h5 class="mb-1">Checklist Indikator per Unit</h5>
-                <p class="mb-0 text-muted">Pantau setiap indikator yang ditugaskan per unit, lalu klik Lihat untuk membuka detail isiannya.</p>
+                <p class="mb-0 text-muted">Pantau indikator per unit beserta rincian isiannya, atau cari langsung nilai, uraian, penanggung jawab, penjelasan, dan lampiran yang sudah diisi.</p>
             </div>
         </div>
 
         <div class="p-3 border-bottom">
             <div class="row g-3">
                 <div class="col-md-5">
-                    <label class="form-label" for="checklist-search">Cari unit atau indikator</label>
+                    <label class="form-label" for="checklist-search">Cari unit, indikator, atau detail isian</label>
                     <input
                         id="checklist-search"
                         type="search"
                         class="form-control"
-                        placeholder="Cari nama unit, kode, atau nama indikator..."
+                        placeholder="Cari unit, indikator, PJ, uraian, nilai, detail, penjelasan, atau lampiran..."
                         wire:model.live.debounce.300ms="search"
                     >
                 </div>
@@ -160,7 +166,7 @@
                             </thead>
                             <tbody>
                                 @foreach($group['items'] as $item)
-                                    <tr wire:key="checklist-item-{{ $item['assignment_id'] }}">
+                                    <tr wire:key="checklist-item-{{ $item['assignment_id'] }}" @class(['checklist-row-expanded' => $item['has_detail']])>
                                         <td>
                                             @if($item['filled'])
                                                 <span class="text-success fs-5" title="Sudah diisi" aria-label="Sudah diisi">
@@ -234,6 +240,146 @@
                                             @endif
                                         </td>
                                     </tr>
+                                    @if($item['has_detail'])
+                                        @php
+                                            $itemDefinition = $item['definition'];
+                                            $itemDetailField = $item['detail_field'];
+                                            $itemFormType = $itemDefinition['form_type'] ?? 'SINGLE';
+                                            $showInlineDetailCol = $itemDetailField && collect($item['display_rows'])->contains(fn (array $entryRow): bool => !empty($entryRow['details']));
+                                        @endphp
+                                        <tr wire:key="checklist-detail-{{ $item['assignment_id'] }}">
+                                            <td colspan="7" class="pt-0 pb-3 px-3">
+                                                <div class="border rounded-2 bg-light p-3 ms-md-4">
+                                                    @if($item['no_activity'])
+                                                        <div class="small text-muted">
+                                                            <i class="ti ti-info-circle me-1"></i>Tidak ada kegiatan pada indikator ini.
+                                                        </div>
+                                                    @endif
+
+                                                    @if($item['display_rows'] !== [])
+                                                        @if($item['is_row_filtered'])
+                                                            <div class="small text-muted mb-2">
+                                                                Menampilkan <strong>{{ count($item['display_rows']) }}</strong> dari <strong>{{ count($item['filled_rows']) }}</strong> baris isian yang cocok dengan pencarian. Klik <strong>Lihat</strong> untuk melihat seluruh baris.
+                                                            </div>
+                                                        @endif
+
+                                                        <div class="table-responsive">
+                                                            <table class="table table-sm table-bordered align-middle bg-white mb-0">
+                                                                <thead class="table-light">
+                                                                    <tr>
+                                                                        @if($itemFormType === 'DYNAMIC')
+                                                                            <th style="width: 48px">No.</th>
+                                                                        @elseif($itemFormType === 'FIXED')
+                                                                            <th>Butir / uraian</th>
+                                                                        @endif
+                                                                        @foreach($itemDefinition['fields'] ?? [] as $field)
+                                                                            <th>
+                                                                                {{ $field['label'] }}
+                                                                                @if(!empty($field['unit']))
+                                                                                    <span class="text-muted fw-normal">({{ $field['unit'] }})</span>
+                                                                                @endif
+                                                                            </th>
+                                                                        @endforeach
+                                                                        @if($showInlineDetailCol)
+                                                                            <th>Rincian detail</th>
+                                                                        @endif
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody>
+                                                                    @foreach($item['display_rows'] as $rowIndex => $row)
+                                                                        <tr>
+                                                                            @if($itemFormType === 'DYNAMIC')
+                                                                                <td class="text-center text-muted">{{ $row['_number'] ?? ($rowIndex + 1) }}</td>
+                                                                            @elseif($itemFormType === 'FIXED')
+                                                                                <td>{{ $row['label'] ?? '-' }}</td>
+                                                                            @endif
+                                                                            @foreach($itemDefinition['fields'] ?? [] as $field)
+                                                                                @php
+                                                                                    $rawValue = $calculator->fieldValue($field, $row['values'] ?? []);
+                                                                                    if (($field['type'] ?? '') === 'CALCULATED' && is_numeric($rawValue)) {
+                                                                                        $rawValue = round((float) $rawValue, (int) ($field['decimals'] ?? 2));
+                                                                                    }
+                                                                                @endphp
+                                                                                <td>
+                                                                                    @if($field['type'] === 'BOOLEAN')
+                                                                                        @if($rawValue === '1' || $rawValue === 1 || $rawValue === true)
+                                                                                            Ya
+                                                                                        @elseif($rawValue === '0' || $rawValue === 0 || $rawValue === false)
+                                                                                            Tidak
+                                                                                        @else
+                                                                                            <span class="text-muted">—</span>
+                                                                                        @endif
+                                                                                    @elseif($field['type'] === 'FILE')
+                                                                                        @php
+                                                                                            $fieldFile = $item['attachments']
+                                                                                                ->where('row_key', $row['key'] ?? null)
+                                                                                                ->where('field_code', $field['code'])
+                                                                                                ->sortByDesc('id')
+                                                                                                ->first();
+                                                                                        @endphp
+                                                                                        @if($fieldFile && filled(($row['values'] ?? [])[$field['code']] ?? null))
+                                                                                            <a class="text-break" href="{{ route('reports.attachment', $fieldFile) }}">
+                                                                                                <i class="ti ti-file"></i> {{ $fieldFile->name }}
+                                                                                            </a>
+                                                                                        @elseif(filled($rawValue))
+                                                                                            {{ $rawValue }}
+                                                                                        @else
+                                                                                            <span class="text-muted">—</span>
+                                                                                        @endif
+                                                                                    @elseif(filled($rawValue))
+                                                                                        {{ $rawValue }}
+                                                                                    @else
+                                                                                        <span class="text-muted">—</span>
+                                                                                    @endif
+                                                                                </td>
+                                                                            @endforeach
+                                                                            @if($showInlineDetailCol)
+                                                                                <td>
+                                                                                    @if(!empty($row['details']))
+                                                                                        <ul class="list-unstyled mb-0 small">
+                                                                                            @foreach($row['details'] as $detail)
+                                                                                                <li>
+                                                                                                    {{ $detail['name'] ?? '-' }}:
+                                                                                                    <strong>{{ is_numeric($detail['amount'] ?? null) ? number_format((float) $detail['amount'], (int) $itemDetailField['decimals'], ',', '.') : '-' }}</strong>
+                                                                                                </li>
+                                                                                            @endforeach
+                                                                                        </ul>
+                                                                                    @else
+                                                                                        <span class="text-muted">—</span>
+                                                                                    @endif
+                                                                                </td>
+                                                                            @endif
+                                                                        </tr>
+                                                                    @endforeach
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                    @endif
+
+                                                    @if(filled($item['explanation']) || $item['entry_attachments']->isNotEmpty())
+                                                        <div class="d-flex flex-column gap-1 {{ ($item['no_activity'] || $item['display_rows'] !== []) ? 'mt-2' : '' }} small">
+                                                            @if(filled($item['explanation']))
+                                                                <div>
+                                                                    <span class="text-muted fw-semibold">Penjelasan:</span>
+                                                                    <span style="white-space: pre-line">{{ $item['explanation'] }}</span>
+                                                                </div>
+                                                            @endif
+                                                            @if($item['entry_attachments']->isNotEmpty())
+                                                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                                                    <span class="text-muted fw-semibold">Lampiran:</span>
+                                                                    @foreach($item['entry_attachments'] as $attachment)
+                                                                        <a class="text-break" href="{{ route('reports.attachment', $attachment) }}">
+                                                                            <i class="ti ti-paperclip me-1"></i>{{ $attachment->name }}
+                                                                        </a>
+                                                                    @endforeach
+                                                                </div>
+                                                            @endif
+                                                        </div>
+                                                    @endif
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @endif
                                 @endforeach
                             </tbody>
                         </table>
